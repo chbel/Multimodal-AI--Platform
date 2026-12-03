@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 import { Activity, BookOpen, Bot, Eye, FileJson, Map, Menu, MessageSquare, Settings2, Sparkles, Workflow, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { Alert } from './components/ui'
 import { api, onApiCall, type ApiCall, type HealthResponse, type LibraryDoc } from './lib/api'
 import { AppContext, type AppContextValue, type ModelPrefs, type ViewId } from './lib/context'
@@ -169,14 +170,16 @@ export default function App() {
                 Cannot reach the backend API. Locally, start it with <code>cd backend &amp;&amp; python -m uvicorn app.main:app --port 8000</code>.
               </Alert>
             )}
-            {view === 'studio' && <StudioView />}
-            {view === 'chat' && <ChatView />}
-            {view === 'knowledge' && <KnowledgeView />}
-            {view === 'agent' && <AgentView />}
-            {view === 'pipeline' && <PipelineView />}
-            {view === 'adventure' && <AdventureView />}
-            {view === 'inspector' && <InspectorView calls={calls} onClear={() => setCalls([])} />}
-            {view === 'system' && <SystemView onRefreshHealth={refreshHealth} />}
+            <ErrorBoundary key={view} area={current.title}>
+              {view === 'studio' && <StudioView />}
+              {view === 'chat' && <ChatView />}
+              {view === 'knowledge' && <KnowledgeView />}
+              {view === 'agent' && <AgentView />}
+              {view === 'pipeline' && <PipelineView />}
+              {view === 'adventure' && <AdventureView />}
+              {view === 'inspector' && <InspectorView calls={calls} onClear={() => setCalls([])} />}
+              {view === 'system' && <SystemView onRefreshHealth={refreshHealth} />}
+            </ErrorBoundary>
           </div>
         </main>
 

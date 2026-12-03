@@ -18,7 +18,7 @@ const FALLBACK_SETTINGS = [
 
 export function AdventureView() {
   const { models, notify } = useApp()
-  const [game, setGame] = useStoredState<GameResponse | null>('adventure-game', null)
+  const [game, setGame] = useStoredState<GameResponse | null>('adventure-game', null, (g: any) => !!g?.game_state?.stats && Array.isArray(g.game_state.history) && Array.isArray(g.game_state.timeline) && Array.isArray(g.game_state.choices))
   const [settings, setSettings] = useState(FALLBACK_SETTINGS)
   const [name, setName] = useState('Ada')
   const [role, setRole] = useState('archivist')

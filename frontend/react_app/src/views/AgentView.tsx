@@ -33,7 +33,7 @@ export function AgentView() {
   const [task, setTask] = useState(EXAMPLES[0])
   const [attach, setAttach] = useState(true)
   const [running, setRunning] = useState(false)
-  const [runs, setRuns] = useStoredState<Run[]>('agent-runs', [])
+  const [runs, setRuns] = useStoredState<Run[]>('agent-runs', [], (v: any) => Array.isArray(v) && v.every((r: any) => Array.isArray(r?.result?.steps) && typeof r?.result?.final_answer === 'string'))
   const [selected, setSelected] = useState(0)
 
   const run = async () => {
