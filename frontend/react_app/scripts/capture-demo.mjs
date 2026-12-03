@@ -1,75 +1,116 @@
+// Regenerates docs/demo/screenshots/*.png, docs/demo/cover.png and docs/demo/demo/demo-tour.webm.
+// Starts the FastAPI backend (mock mode) and the Vite dev server, then drives every view in live-API mode.
+// Requires the Python deps: pip install -r backend/requirements.txt
 import { chromium } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const root = path.resolve(new URL('.', import.meta.url).pathname, '../../..')
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const appDir = path.join(root, 'frontend/react_app')
 const outDir = path.join(root, 'docs/demo')
 const screenshotDir = path.join(outDir, 'screenshots')
 const videoDir = path.join(outDir, 'demo')
+const python = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3')
+const isWin = process.platform === 'win32'
 
 await fs.rm(screenshotDir, { recursive: true, force: true })
 await fs.rm(videoDir, { recursive: true, force: true })
 await fs.mkdir(screenshotDir, { recursive: true })
 await fs.mkdir(videoDir, { recursive: true })
 
-const server = spawn('npm', ['run', 'dev', '--', '--host', '127.0.0.1', '--port', '4177'], {
-  cwd: appDir,
+const backend = spawn(python, ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', '8000'], {
+  cwd: path.join(root, 'backend'),
+  env: { ...process.env, USE_MOCK_MODE: 'true' },
   stdio: 'ignore',
-  shell: process.platform === 'win32',
+  shell: isWin,
 })
+const frontend = spawn('npm', ['run', 'dev', '--', '--host', '127.0.0.1', '--port', '4177'], { cwd: appDir, stdio: 'ignore', shell: isWin })
 
-async function waitForServer(url, timeoutMs = 15000) {
+async function waitFor(url, timeoutMs = 30000) {
   const started = Date.now()
   while (Date.now() - started < timeoutMs) {
     try {
-      const response = await fetch(url)
-      if (response.ok) return
+      if ((await fetch(url)).ok) return
     } catch {
-      await new Promise((resolve) => setTimeout(resolve, 250))
+      /* not up yet */
     }
+    await new Promise((resolve) => setTimeout(resolve, 300))
   }
   throw new Error(`Timed out waiting for ${url}`)
 }
 
 const browser = await chromium.launch()
 try {
-  const demoUrl = 'http://127.0.0.1:4177/'
-  await waitForServer(demoUrl)
+  await waitFor('http://127.0.0.1:8000/api/v1/health/')
+  await waitFor('http://127.0.0.1:4177/')
   const context = await browser.newContext({
     viewport: { width: 1440, height: 980 },
     recordVideo: { dir: videoDir, size: { width: 1440, height: 980 } },
   })
   const page = await context.newPage()
-  await page.goto(demoUrl, { waitUntil: 'networkidle' })
-  await page.screenshot({ path: path.join(screenshotDir, '01-workspace-overview.png'), fullPage: true })
-
-  await page.getByRole('button', { name: 'Run next step' }).click()
-  await page.waitForTimeout(250)
-  await page.getByRole('button', { name: 'Run next step' }).click()
-  await page.waitForTimeout(250)
-  await page.screenshot({ path: path.join(screenshotDir, '02-pipeline-running.png'), fullPage: true })
-
-  const views = [
-    ['Vision Lab', '03-vision-lab.png'],
-    ['Knowledge Base', '04-knowledge-base.png'],
-    ['Agent Trace', '05-agent-trace.png'],
-    ['Adventure State', '06-adventure-state.png'],
-    ['API Inspector', '07-api-inspector.png'],
-    ['System Monitor', '08-system-monitor.png'],
-  ]
-
-  for (const [label, file] of views) {
-    await page.getByRole('button', { name: label }).click()
-    await page.waitForTimeout(350)
-    await page.screenshot({ path: path.join(screenshotDir, file), fullPage: true })
+  const idle = async () => {
+    await page.waitForFunction(() => !document.querySelector('.primary-action .spin'))
+    await page.waitForTimeout(300)
+  }
+  const shot = (file) => page.screenshot({ path: path.join(screenshotDir, file), fullPage: true })
+  const open = async (label) => {
+    await page.getByRole('button', { name: label, exact: true }).click()
+    await page.waitForTimeout(400)
+    await idle()
   }
 
-  await page.getByRole('button', { name: 'Workspace' }).click()
-  await page.getByRole('button', { name: 'Game UI Screenshot Review' }).click()
-  await page.waitForTimeout(500)
-  await page.screenshot({ path: path.join(screenshotDir, '09-scenario-game-ui.png'), fullPage: true })
+  await page.goto('http://127.0.0.1:4177/', { waitUntil: 'networkidle' })
+  await page.getByText('Live API · mock-safe models').waitFor()
+  await shot('01-workspace-overview.png')
+
+  for (let step = 0; step < 6; step++) {
+    await page.locator('.primary-action').click()
+    await idle()
+  }
+  await shot('02-pipeline-running.png')
+
+  await open('Vision Lab')
+  await page.locator('input[type=file]').first().setInputFiles(path.join(outDir, 'cover.png'))
+  await page.waitForSelector('.swatches')
+  await idle()
+  await page.locator('.inline-form input').fill('What color is this image?')
+  await page.getByRole('button', { name: 'Ask', exact: true }).click()
+  await idle()
+  await shot('03-vision-lab.png')
+
+  await open('Knowledge Base')
+  await page.getByRole('button', { name: 'Add to knowledge base' }).click()
+  await idle()
+  await page.locator('#kb-query').fill('amber tags humidity provenance')
+  await page.getByRole('button', { name: 'Query evidence' }).click()
+  await idle()
+  await shot('04-knowledge-base.png')
+
+  await open('Agent Trace')
+  await page.locator('.inline-form input').fill('What evidence covers amber tags?')
+  await page.getByRole('button', { name: 'Run agent' }).click()
+  await idle()
+  await shot('05-agent-trace.png')
+
+  await open('Adventure State')
+  await page.locator('.adventure-card .secondary-action').click()
+  await idle()
+  await page.locator('.choice-list button').first().click()
+  await idle()
+  await page.waitForSelector('.react-flow__node')
+  await shot('06-adventure-state.png')
+
+  await open('API Inspector')
+  await shot('07-api-inspector.png')
+  await open('System Monitor')
+  await shot('08-system-monitor.png')
+
+  await open('Workspace')
+  await page.getByRole('button', { name: /Game UI Screenshot Review/ }).click()
+  await idle()
+  await shot('09-scenario-game-ui.png')
 
   const video = page.video()
   await context.close()
@@ -77,7 +118,11 @@ try {
   await fs.copyFile(videoPath, path.join(videoDir, 'demo-tour.webm'))
   await fs.rm(videoPath, { force: true })
   await fs.copyFile(path.join(screenshotDir, '01-workspace-overview.png'), path.join(outDir, 'cover.png'))
+  console.log(`Saved screenshots to ${screenshotDir}`)
 } finally {
   await browser.close()
-  server.kill('SIGTERM')
+  for (const child of [frontend, backend]) {
+    if (isWin) spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' })
+    else child.kill('SIGTERM')
+  }
 }

@@ -6,7 +6,7 @@ from pydantic import BaseModel
 import json
 
 router = APIRouter()
-rag_service = RAGService()
+rag_service = RAGService.shared()
 agent_service = AgentService()
 
 class StructuredDataRequest(BaseModel):

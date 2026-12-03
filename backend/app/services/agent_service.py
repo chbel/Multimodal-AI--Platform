@@ -1,4 +1,5 @@
-from typing import Any, Dict, Optional
+import time
+from typing import Any, Dict, List, Optional
 
 from app.schemas.chat import ChatMessage, ChatRequest
 from app.services.chat_service import ChatService
@@ -9,7 +10,7 @@ from app.utils.image_processing import remove_background
 class AgentService:
     def __init__(self) -> None:
         self.chat_service = ChatService()
-        self.rag_service = RAGService()
+        self.rag_service = RAGService.shared()
         self.available_tools = {
             "background_removal": self._tool_remove_bg,
             "remove_bg": self._tool_remove_bg,
@@ -18,28 +19,49 @@ class AgentService:
         }
 
     async def run_reasoning_loop(self, user_input: str, context: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-        steps = [
-            {"step": "parse_intent", "status": "complete", "detail": "Classified reviewer request and selected demo-safe tools."},
-        ]
-        if "knowledge" in user_input.lower() or "rag" in user_input.lower():
-            result = await self.execute_task("knowledge_retrieval", {"query": user_input})
-            steps.append({"step": "knowledge_retrieval", "status": "complete", "detail": "Retrieved cited chunks from the in-memory demo corpus."})
-            steps.append({"step": "state_recommendation", "status": "complete", "detail": "Prepared a safe next action without mutating persistent data."})
-            return {
-                "content": "I searched the demo knowledge base and found relevant project context.",
-                "tool_used": "knowledge_retrieval",
-                "tool_result": result,
-                "steps": steps,
-                "next_actions": ["inspect evidence", "open API inspector", "record branch note"],
-                "demo_mode": True,
-            }
+        """Plan -> retrieve evidence -> draft answer, recording a timed trace of every tool call."""
+        trace: List[Dict[str, Any]] = []
+
+        def record(tool: str, tool_input: str, output: str, started: float) -> None:
+            trace.append(
+                {
+                    "tool": tool,
+                    "step": tool,
+                    "status": "complete",
+                    "input": tool_input,
+                    "output": output,
+                    "detail": output,
+                    "ms": max(1, round((time.perf_counter() - started) * 1000)),
+                }
+            )
+
+        t = time.perf_counter()
+        wants_knowledge = any(word in user_input.lower() for word in ("knowledge", "rag", "evidence", "inspect", "why", "source"))
+        record("parse_intent", user_input[:120], "knowledge-grounded answer" if wants_knowledge else "direct answer with supporting context", t)
+
+        t = time.perf_counter()
+        retrieval = await self.execute_task("knowledge_retrieval", {"query": user_input})
+        top = retrieval["results"][0] if retrieval["results"] else None
+        record(
+            "knowledge_retrieval",
+            user_input[:120],
+            f"Matched {top['source']} (score {top['score']})." if top else "No matching evidence.",
+            t,
+        )
+
+        t = time.perf_counter()
         response = await self.chat_service.generate_response(ChatRequest(messages=[ChatMessage(role="user", content=user_input)]))
-        steps.append({"step": "draft_response", "status": "complete", "detail": "Generated a deterministic mock-safe assistant response."})
+        content = response.message.content
+        if wants_knowledge and top:
+            content = f"Based on {top['source']}: {top['chunk']}"
+        record("draft_response", f"{len(retrieval['results'])} evidence chunks", content[:160], t)
+
         return {
-            "content": response.message.content,
-            "tool_used": None,
-            "steps": steps,
-            "next_actions": ["ask a visual question", "query knowledge context"],
+            "content": content,
+            "tool_used": "knowledge_retrieval",
+            "tool_result": retrieval,
+            "steps": trace,
+            "next_actions": ["inspect evidence", "open API inspector", "record branch note"],
             "demo_mode": True,
         }
 

@@ -35,7 +35,7 @@ class ChatService:
     def _demo_response(self, prompt: str) -> str:
         lower = prompt.lower()
         if "name" in lower or "名字" in prompt:
-            return "我記得你前面提到的名字，並會在多輪對話中保留這個上下文。"
+            return "I remember the name you mentioned earlier and will keep that context across the conversation."
         if "health" in lower or "狀態" in prompt:
             return (
                 "The adventure state changed after your action. "

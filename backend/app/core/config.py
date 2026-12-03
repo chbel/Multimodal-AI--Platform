@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import List
@@ -46,7 +47,7 @@ class Settings(BaseSettings):
             f"http://127.0.0.1:{self.FRONTEND_PORT}",
             f"http://localhost:{self.API_PORT}",
             f"http://127.0.0.1:{self.API_PORT}",
-            "https://justin21523.github.io",
+            *[o.strip() for o in os.getenv("EXTRA_ALLOWED_ORIGINS", "").split(",") if o.strip()],
         ]
 
     @field_validator("ENV")
@@ -74,7 +75,13 @@ class Settings(BaseSettings):
     @field_validator("UPLOAD_DIR", "OUTPUT_DIR", "KB_DIR", "MODEL_CACHE_DIR")
     @classmethod
     def ensure_directories(cls, value: str) -> str:
-        Path(value).mkdir(parents=True, exist_ok=True)
+        # Serverless hosts (Vercel) only allow writes under /tmp.
+        if os.getenv("VERCEL") and not value.startswith("/tmp"):
+            value = str(Path("/tmp/visionquest") / Path(value).name)
+        try:
+            Path(value).mkdir(parents=True, exist_ok=True)
+        except OSError:
+            pass
         return value
 
     @property

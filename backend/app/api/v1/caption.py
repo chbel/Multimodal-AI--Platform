@@ -2,7 +2,7 @@ import io
 import time
 
 from fastapi import APIRouter, File, HTTPException, Query, UploadFile
-from PIL import Image
+from PIL import Image, ImageStat
 
 from app.schemas.caption import CaptionResponse
 
@@ -11,10 +11,7 @@ router = APIRouter(prefix="/caption", tags=["Vision - Caption"])
 
 def _avg_rgb_hex(image: Image.Image) -> str:
     im = image.convert("RGB").resize((64, 64))
-    pixels = list(im.getdata())
-    r = sum(p[0] for p in pixels) / len(pixels)
-    g = sum(p[1] for p in pixels) / len(pixels)
-    b = sum(p[2] for p in pixels) / len(pixels)
+    r, g, b = ImageStat.Stat(im).mean[:3]
     return f"#{int(r):02x}{int(g):02x}{int(b):02x}"
 
 

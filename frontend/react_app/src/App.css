@@ -650,3 +650,259 @@ pre {
     padding: 16px;
   }
 }
+
+/* ---- Live API integration ---- */
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.mode-pill-offline {
+  border-color: rgba(245, 158, 11, 0.35);
+  color: var(--amber);
+}
+
+.pill-retry {
+  margin-left: auto;
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 6px;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  background: transparent;
+  color: var(--amber);
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.banner span {
+  flex: 1;
+}
+
+.banner button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-decoration: underline;
+}
+
+.banner-error {
+  color: var(--red);
+  background: rgba(251, 113, 133, 0.1);
+  border: 1px solid rgba(251, 113, 133, 0.3);
+}
+
+.banner-ok {
+  color: var(--green);
+  background: rgba(52, 211, 153, 0.1);
+  border: 1px solid rgba(52, 211, 153, 0.3);
+}
+
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.head-actions .secondary-action {
+  padding: 7px 12px;
+  font-size: 13px;
+}
+
+.user-image {
+  object-fit: contain;
+  background: #0b1120;
+  padding: 0;
+}
+
+.swatches {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.swatches span {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+}
+
+.swatches small,
+.muted {
+  color: var(--muted);
+}
+
+.source-tag {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
+.source-tag.live {
+  color: var(--green);
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+.control-panel .secondary-action,
+.panel > .secondary-action {
+  margin-top: 10px;
+  width: 100%;
+}
+
+.inline-form {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+
+.inline-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: var(--text);
+  background: #0b1120;
+  border: 1px solid var(--line);
+  font: inherit;
+}
+
+.inline-form .secondary-action {
+  white-space: nowrap;
+  padding: 0 14px;
+}
+
+.reasoning {
+  margin: 8px 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.game-log {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.game-log li {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #0b1120;
+  border: 1px solid var(--line);
+}
+
+.game-log li.player {
+  border-color: rgba(59, 130, 246, 0.35);
+}
+
+.game-log strong {
+  color: var(--cyan);
+  margin-right: 6px;
+}
+
+.dag-panel {
+  margin-top: 16px;
+}
+
+.dag-canvas {
+  height: 300px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: #070b14;
+  margin-bottom: 10px;
+}
+
+.call-list {
+  display: grid;
+  gap: 6px;
+  max-height: 560px;
+  overflow: auto;
+}
+
+.call-item {
+  display: grid;
+  grid-template-columns: 52px 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  text-align: left;
+  color: var(--text);
+  background: #0b1120;
+  border: 1px solid var(--line);
+}
+
+.call-item.is-active {
+  border-color: rgba(34, 211, 238, 0.5);
+}
+
+.call-item code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--cyan);
+}
+
+.method {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.method.get {
+  color: var(--green);
+}
+
+.method.post {
+  color: var(--amber);
+}
+
+.status.ok {
+  color: var(--green);
+}
+
+.status.bad {
+  color: var(--red);
+}
+
+.call-item small {
+  color: var(--muted);
+}
+
+.docs-link {
+  display: inline-block;
+  margin-top: 14px;
+  color: var(--cyan);
+  font-size: 14px;
+}
+
+.api-grid pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+}

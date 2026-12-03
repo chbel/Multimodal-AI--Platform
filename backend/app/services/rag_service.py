@@ -18,6 +18,14 @@ class RAGService:
             },
         ]
 
+    _shared: Optional["RAGService"] = None
+
+    @classmethod
+    def shared(cls) -> "RAGService":
+        if cls._shared is None:
+            cls._shared = cls()
+        return cls._shared
+
     def ingest_markdown(self, markdown_text: str, metadata: Optional[Dict[str, Any]] = None) -> int:
         chunks = [chunk.strip() for chunk in markdown_text.split("\n\n") if chunk.strip()]
         for index, chunk in enumerate(chunks or [markdown_text]):

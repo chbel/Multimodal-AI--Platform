@@ -1,0 +1,7 @@
+.venv
+**/node_modules
+**/__pycache__
+frontend/react_app/dist
+docs/demo/demo
+models
+data

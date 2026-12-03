@@ -2,13 +2,13 @@
 
 VisionQuest is a portfolio-ready multimodal AI demo platform. It presents image captioning, visual question answering, chat, RAG retrieval, agent orchestration, model management, and an interactive adventure flow through one FastAPI API shape and one React console.
 
-The public demo is intentionally mock-safe: it can be opened, screenshotted, recorded, and reviewed without GPU access, model weights, PostgreSQL, pgvector, or external API keys.
+The whole stack (React console **and** FastAPI backend) deploys to Vercel as one project. The backend runs in mock-safe mode, so it needs no GPU, model weights, PostgreSQL, pgvector or API keys, yet every button in the UI calls a real endpoint. If the API is unreachable, the console falls back to built-in sample data instead of breaking.
 
 | Item | Status |
 | --- | --- |
-| Public demo | `https://justin21523.github.io/vision-quest/` |
-| Backend smoke tests | `7 passed` in mock mode |
-| Frontend build | Vite static build for GitHub Pages |
+| Hosting | Vercel: static React build + Python serverless function for the API |
+| Backend tests | `11 passed` in mock mode |
+| Frontend build | Vite + TypeScript, typecheck clean |
 | Demo assets | `docs/demo/screenshots/`, `docs/demo/demo/demo-tour.webm` |
 | Portfolio slug | `vision-quest` |
 
@@ -40,8 +40,8 @@ The current demo includes four reviewer scenarios:
 ```mermaid
 graph TD
     U[Reviewer / Interviewer] --> UI[React Vite Demo Console]
-    UI -->|public static mode| M[Mock-safe deterministic data]
-    UI -->|local mode| API[FastAPI /api/v1]
+    UI -->|same-origin /api/v1| API[FastAPI on Vercel Python function]
+    UI -.->|API unreachable| M[Built-in sample data]
     API --> CAP[Caption Router]
     API --> VQA[VQA Router]
     API --> CHAT[Chat Router]
@@ -94,9 +94,9 @@ flowchart TB
     BACK --> DB[database optional adapters]
     ROOT --> FRONT[frontend/react_app]
     FRONT --> APP[static demo console]
-    FRONT --> BUILD[Vite GitHub Pages build]
+    FRONT --> BUILD[Vite static build]
     ROOT --> DOCS[docs/demo assets]
-    ROOT --> WF[.github/workflows/deploy-pages.yml]
+    ROOT --> WF[vercel.json]
 ```
 
 ## Technology Stack
@@ -109,7 +109,7 @@ flowchart TB
 | RAG demo | In-memory seeded chunks | Retrieval flow without pgvector dependency |
 | Optional AI stack | PyTorch, Transformers, pgvector | Real inference path for local extension |
 | Testing | pytest, FastAPI TestClient, Playwright | Backend smoke plus screenshot/video generation |
-| Deployment | GitHub Pages, GitHub Actions | Public static demo URL |
+| Deployment | Vercel (static build + `api/index.py` Python function) | One URL for UI and API |
 
 ## API Surface
 
@@ -128,59 +128,65 @@ flowchart TB
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r backend/requirements.txt
-cd frontend/react_app
-npm install
+cd frontend/react_app && npm ci
 ```
 
 ## Run Locally
 
-Backend:
+Start the backend (terminal 1):
 
 ```bash
-USE_MOCK_MODE=true PYTHONPATH=backend uvicorn app.main:app --host 0.0.0.0 --port 8000
+cd backend
+USE_MOCK_MODE=true python -m uvicorn app.main:app --reload --port 8000
 ```
 
-Frontend:
-
-```bash
-cd frontend/react_app
-npm run dev
-```
-
-Static demo only:
+Start the frontend (terminal 2):
 
 ```bash
 cd frontend/react_app
-GITHUB_PAGES=true npm run build
-npm run preview
+npm run dev          # http://localhost:3000, /api is proxied to :8000
 ```
+
+The sidebar shows **Live API · mock-safe models** when the frontend is talking to the backend, or **Offline · sample data** when it is not. Interactive API docs: http://localhost:8000/api/v1/docs
+
+Production build preview (same as Vercel):
+
+```bash
+cd frontend/react_app
+npm run build && npm run preview   # http://localhost:4173, /api proxied to :8000
+```
+
+Make targets (`make backend`, `make frontend`, `make test`, `make build`, `make capture`) wrap the same commands.
 
 ## Test And Build
 
 ```bash
-USE_MOCK_MODE=true PYTHONPATH=backend python -m pytest backend/tests -q
-PYTHONPATH=backend python -m compileall -q backend/app
-cd frontend/react_app
-npm run typecheck
-npm run build
-npm run capture:demo
+cd backend && USE_MOCK_MODE=true python -m pytest tests -q     # 11 tests
+cd frontend/react_app && npm run typecheck && npm run build
+npm run capture:demo     # regenerates docs/demo screenshots + video (starts backend and frontend itself)
 ```
 
 ## Deployment
 
 ```mermaid
 flowchart LR
-    C[Commit to main] --> A[GitHub Actions]
-    A --> N[Node 20 + npm ci]
-    N --> T[Typecheck]
-    T --> B[Vite build with /vision-quest/ base]
-    B --> P[Upload Pages artifact]
-    P --> URL[justin21523.github.io/vision-quest]
+    C[Push to main] --> V[Vercel]
+    V --> N[npm ci + vite build]
+    V --> F[api/index.py Python function]
+    N --> URL[your-project.vercel.app]
+    F --> URL
 ```
 
-The workflow lives at `.github/workflows/deploy-pages.yml`. It deploys `frontend/react_app/dist` to GitHub Pages.
+Deployment is configured in `vercel.json` at the repo root:
+
+- The React app in `frontend/react_app` is built and served as static files.
+- `api/index.py` wraps the FastAPI app as a Python serverless function; every `/api/*` request goes to it, so the UI and the API share one domain and no CORS setup is needed. Python dependencies come from the root `requirements.txt`.
+
+To deploy: on vercel.com choose **Add New → Project**, import this GitHub repository, keep the root directory as `/`, and click **Deploy**. No environment variables are required. Every push to `main` redeploys.
+
+Note: serverless instances are stateless, so notes added to the knowledge base and adventure progress are kept in memory and can reset when Vercel starts a fresh instance. Connect PostgreSQL + pgvector (`USE_MOCK_MODE=false`, `DATABASE_URL`) for persistence.
 
 ## Demo Assets
 
@@ -204,7 +210,7 @@ The workflow lives at `.github/workflows/deploy-pages.yml`. It deploys `frontend
 journey
     title Interviewer Demo Tour
     section First screen
-      Open public URL: 5: Reviewer
+      Open the Vercel URL: 5: Reviewer
       Inspect scenario cards and pipeline: 5: Reviewer
     section Product flow
       Run next step twice: 4: Reviewer
@@ -224,7 +230,7 @@ mindmap
     Mock-safe demo
       no GPU required
       deterministic screenshots
-      static Pages deploy
+      static Vercel deploy
     API design
       one v1 surface
       independent routers
@@ -254,4 +260,4 @@ Key points for reviewers:
 | Real BLIP/LLaVA/Qwen model weights are not bundled | Public demo uses deterministic adapters |
 | PostgreSQL/pgvector may not be available locally | Demo RAG/history use in-memory data |
 | GPU inference can vary by hardware | GPU mode is opt-in and documented separately |
-| Public Pages cannot run FastAPI | Pages hosts the static React demo; backend is verified locally |
+| Serverless memory is not persistent | In-memory notes/game state may reset between instances; optional PostgreSQL adds persistence |

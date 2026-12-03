@@ -7,7 +7,7 @@ demo endpoint for the portfolio site.
 """
 
 from fastapi import APIRouter, File, UploadFile, HTTPException, Form
-from PIL import Image
+from PIL import Image, ImageStat
 import io
 import time
 
@@ -19,10 +19,7 @@ router = APIRouter(prefix="/vqa", tags=["Vision - VQA (Demo)"])
 def _avg_rgb_hex(image: Image.Image) -> str:
     im = image.convert("RGB")
     im = im.resize((64, 64))
-    pixels = list(im.getdata())
-    r = sum(p[0] for p in pixels) / len(pixels)
-    g = sum(p[1] for p in pixels) / len(pixels)
-    b = sum(p[2] for p in pixels) / len(pixels)
+    r, g, b = ImageStat.Stat(im).mean[:3]
     return f"#{int(r):02x}{int(g):02x}{int(b):02x}"
 
 

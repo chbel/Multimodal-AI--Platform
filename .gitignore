@@ -58,3 +58,7 @@ Thumbs.db
 tmp/
 temp/
 .tmp/
+
+# Node / Vercel
+node_modules/
+.vercel/

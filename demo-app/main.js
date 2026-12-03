@@ -112,7 +112,7 @@ function evidence() {
       <article class="panel">
         <p class="eyebrow">technology</p>
         <h2>Tech Stack</h2>
-        <div class="chips">${(project.technologies.length ? project.technologies : ["Static HTML", "JavaScript", "GitHub Pages"]).map((item) => `<span>${html(item)}</span>`).join("")}</div>
+        <div class="chips">${(project.technologies.length ? project.technologies : ["Static HTML", "JavaScript", "Vercel"]).map((item) => `<span>${html(item)}</span>`).join("")}</div>
       </article>
     </section>
   `;

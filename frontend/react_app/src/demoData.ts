@@ -189,7 +189,7 @@ export const scenarios: Scenario[] = [
     rag: [
       {
         source: 'deployment-runbook.md',
-        chunk: 'Pages deployment should be verified with curl checks for HTML, media, JS, and CSS assets.',
+        chunk: 'Vercel deployment should be verified with curl checks for HTML, media, JS, and CSS assets.',
         score: 0.91,
         reason: 'Matches deployment status and public asset checks.',
       },
@@ -218,16 +218,19 @@ export const scenarios: Scenario[] = [
 
 export const systemMetrics = [
   { label: 'Frontend build', value: 100, detail: 'Vite static bundle' },
-  { label: 'Backend smoke', value: 100, detail: '7 pytest checks' },
+  { label: 'Backend tests', value: 100, detail: '11 pytest checks' },
   { label: 'Demo assets', value: 94, detail: 'screenshots + WebM' },
   { label: 'GPU dependency', value: 0, detail: 'not required' },
 ]
 
 export const apiEndpoints = [
+  'GET /api/v1/health/',
   'POST /api/v1/caption/',
   'POST /api/v1/vqa/',
   'GET /api/v1/rag/query',
+  'POST /api/v1/rag/ingest/markdown',
   'POST /api/v1/agent/chat',
+  'POST /api/v1/game/start',
   'POST /api/v1/game/act',
   'GET /api/v1/history/dag',
 ]

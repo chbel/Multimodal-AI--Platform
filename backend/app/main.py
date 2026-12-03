@@ -12,7 +12,6 @@ from typing import Dict, Any
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-import uvicorn
 
 from app.core.config import settings
 from app.api.v1 import health, caption, vqa, chat, models, rag, history, agent, game
@@ -140,6 +139,8 @@ async def root() -> Dict[str, Any]:
 
 
 if __name__ == "__main__":
+    import uvicorn
+
     # Development server
     uvicorn.run(
         "main:app",

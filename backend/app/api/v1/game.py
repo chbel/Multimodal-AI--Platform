@@ -15,15 +15,15 @@ class ActionRequest(BaseModel):
 
 @router.post("/start")
 async def start_game(request: NewGameRequest):
-    """開始新遊戲"""
+    """Start a new game."""
     return await game_service.start_new_game(request.scenario, request.persona)
 
 @router.post("/act")
 async def game_act(request: ActionRequest):
-    """玩家動作"""
+    """Apply a player action."""
     return await game_service.take_action(request.action)
 
 @router.get("/state")
 async def get_state():
-    """獲取當前遊戲狀態"""
+    """Return the current game state."""
     return game_service.game_state
