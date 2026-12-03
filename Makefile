@@ -6,16 +6,16 @@ install:
 	pip install -r backend/requirements.txt
 	cd frontend/react_app && npm ci
 
-# FastAPI backend in mock-safe mode on http://localhost:8000 (docs at /api/v1/docs)
+# FastAPI backend on http://localhost:8000 (docs at /api/v1/docs). Put OPENROUTER_API_KEY in backend/.env for real AI.
 backend:
-	cd backend && USE_MOCK_MODE=true python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+	cd backend && python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 # React console on http://localhost:3000 (proxies /api to the backend)
 frontend:
 	cd frontend/react_app && npm run dev
 
 test:
-	cd backend && USE_MOCK_MODE=true python -m pytest tests -q
+	cd backend && python -m pytest tests -q
 
 typecheck:
 	cd frontend/react_app && npm run typecheck

@@ -1,36 +1,30 @@
-from typing import Any, Dict
+from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, File, Form, UploadFile
-from pydantic import BaseModel
+from fastapi import APIRouter, Form, HTTPException
+from pydantic import BaseModel, Field
 
-from app.services.agent_service import AgentService
+from app.knowledge.index import documents_from_payload
+from app.services.agent_service import run_agent
 
 router = APIRouter()
-agent_service = AgentService()
 
 
-class ToolRequest(BaseModel):
-    tool: str
-    data: Dict[str, Any]
+class AgentRequest(BaseModel):
+    task: str = Field(min_length=1, max_length=4000)
+    documents: List[Dict[str, Any]] = Field(default_factory=list)
+    image_data_url: Optional[str] = Field(default=None, description="data:image/...;base64,... (optional)")
+    model: Optional[str] = None
 
 
-@router.post("/execute")
-async def execute_agent_tool(request: ToolRequest):
-    return await agent_service.execute_task(request.tool, request.data)
+@router.post("/run")
+async def agent_run(request: AgentRequest):
+    """Run the tool-using agent. Returns the final answer, a timed step trace and any notes it saved."""
+    if request.image_data_url and not request.image_data_url.startswith("data:image/"):
+        raise HTTPException(status_code=400, detail="image_data_url must be a data:image/... URL")
+    return await run_agent(request.task, documents=documents_from_payload(request.documents), image_data_url=request.image_data_url, model=request.model)
 
 
 @router.post("/chat")
 async def agent_chat(prompt: str = Form(...)):
-    return await agent_service.run_reasoning_loop(prompt)
-
-
-@router.post("/process-image")
-async def process_image_auto(file: UploadFile = File(...), remove_bg: bool = Form(True)):
-    contents = await file.read()
-    result: Dict[str, Any] = {}
-    if remove_bg:
-        result["background_removal"] = await agent_service.execute_task(
-            "background_removal",
-            {"image_bytes": contents, "filename": file.filename or "asset.png"},
-        )
-    return {"status": "success", "original_filename": file.filename, "results": result}
+    """Form-based shortcut for /agent/run."""
+    return await run_agent(prompt)

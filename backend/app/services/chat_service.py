@@ -1,59 +1,64 @@
-import json
-import re
+"""Conversational assistant, optionally grounded in the knowledge base."""
+from __future__ import annotations
+
 import time
-from typing import Any, Dict, Iterator, Optional
+from typing import Any, Dict, List, Optional
 
-from app.core.config import settings
-from app.schemas.chat import ChatMessage, ChatRequest, ChatResponse
+from app.ai import AIUnavailable, ai_client
+from app.knowledge import Document, knowledge_base
+
+SYSTEM = (
+    "You are VisionQuest Assistant, a helpful, precise multimodal AI assistant. "
+    "Use markdown for structure when it helps. If knowledge-base context is provided, prefer it and cite sources as [n]. "
+    "If you are not sure, say so."
+)
 
 
-class ChatService:
-    def __init__(self) -> None:
-        self.model_name = settings.DEFAULT_LLM_MODEL
+def _context_block(results: List[dict]) -> str:
+    return "\n\n".join(f"[{i + 1}] {r['source']}:\n{r['chunk']}" for i, r in enumerate(results))
 
-    async def generate_response(self, request: ChatRequest) -> ChatResponse:
-        start = time.perf_counter()
-        latest = next((m.content for m in reversed(request.messages) if m.role == "user"), "")
-        response_text = self._demo_response(latest)
-        delta = self._extract_state_delta(response_text)
-        return ChatResponse(
-            message=ChatMessage(role="assistant", content=response_text),
-            model=self.model_name,
-            model_used=self.model_name,
-            tokens_used=max(24, len(response_text.split()) + len(latest.split())),
-            finish_reason="stop",
-            usage={"total_tokens": max(24, len(response_text.split()) + len(latest.split()))},
-            state_delta=delta,
-            processing_time_ms=round((time.perf_counter() - start) * 1000, 2),
+
+async def reply(
+    messages: List[Dict[str, str]],
+    *,
+    system_prompt: Optional[str] = None,
+    use_knowledge: bool = False,
+    documents: Optional[List[Document]] = None,
+    model: Optional[str] = None,
+    temperature: float = 0.6,
+    max_tokens: int = 900,
+) -> Dict[str, Any]:
+    started = time.perf_counter()
+    turns = [m for m in messages if m.get("role") in ("user", "assistant") and str(m.get("content", "")).strip()][-12:]
+    latest = next((m["content"] for m in reversed(turns) if m["role"] == "user"), "")
+    sources: List[dict] = []
+    system = system_prompt or SYSTEM
+    if use_knowledge and latest:
+        sources = knowledge_base.search(latest, k=4, extra=documents or [])
+        if sources:
+            system += "\n\nKnowledge-base context:\n" + _context_block(sources)
+
+    try:
+        result = await ai_client.complete(
+            [{"role": "system", "content": system}, *turns], model=model, temperature=temperature, max_tokens=max_tokens
         )
+        content, mode, model_used, attempts, usage = result.text, "ai", result.model, result.attempts, result.usage
+    except AIUnavailable as exc:
+        mode, model_used, attempts, usage = "rules", "rules:fallback", exc.attempts, {}
+        if sources:
+            content = f"_AI is unavailable, so here is the most relevant passage from **{sources[0]['source']}**:_\n\n{sources[0]['chunk']}"
+        else:
+            content = f"_AI is unavailable right now ({exc}). Add an OpenRouter API key to get real answers._"
 
-    def generate_stream(self, request: ChatRequest) -> Iterator[str]:
-        latest = request.messages[-1].content if request.messages else ""
-        for token in self._demo_response(latest).split():
-            yield token + " "
-
-    def _demo_response(self, prompt: str) -> str:
-        lower = prompt.lower()
-        if "name" in lower or "名字" in prompt:
-            return "I remember the name you mentioned earlier and will keep that context across the conversation."
-        if "health" in lower or "狀態" in prompt:
-            return (
-                "The adventure state changed after your action. "
-                '```json {"state_delta": {"target": "player", "action": "update", "value": {"health": 85}}} ```'
-            )
-        if "architecture" in lower or "架構" in prompt:
-            return "VisionQuest uses a FastAPI service layer, React demo UI, mock-safe model adapters, and optional pgvector storage."
-        return (
-            "VisionQuest demo response: I can explain the multimodal pipeline, simulate model output, "
-            "and keep the same API shape used by the GPU-backed version."
-        )
-
-    def _extract_state_delta(self, text: str) -> Optional[Dict[str, Any]]:
-        match = re.search(r"```json\s*(.*?)\s*```", text, re.DOTALL)
-        if not match:
-            return None
-        try:
-            payload = json.loads(match.group(1))
-        except json.JSONDecodeError:
-            return None
-        return payload.get("state_delta")
+    return {
+        "message": {"role": "assistant", "content": content},
+        "model": model_used,
+        "model_used": model_used,
+        "mode": mode,
+        "sources": sources,
+        "attempts": attempts,
+        "usage": usage,
+        "tokens_used": int((usage or {}).get("total_tokens") or 0),
+        "finish_reason": "stop",
+        "processing_time_ms": round((time.perf_counter() - started) * 1000, 1),
+    }

@@ -1,69 +1,61 @@
+"""Retrieval-augmented answers with numbered citations."""
+from __future__ import annotations
+
+import re
+import time
 from typing import Any, Dict, List, Optional
 
+from app.ai import AIUnavailable, ai_client
+from app.knowledge import Document, knowledge_base
 
-class RAGService:
-    def __init__(self) -> None:
-        self.documents: List[Dict[str, Any]] = [
-            {
-                "content": "VisionQuest combines captioning, VQA, chat, RAG, agents, and a text adventure in one FastAPI API.",
-                "metadata": {"source": "demo_seed", "name": "platform-overview"},
-            },
-            {
-                "content": "Mock-safe mode keeps the portfolio demo usable without GPU, model weights, PostgreSQL, or external APIs.",
-                "metadata": {"source": "demo_seed", "name": "mock-safe-mode"},
-            },
-            {
-                "content": "The React interface is organized into product modules: vision, knowledge, adventure, agent, history, chat, and telemetry.",
-                "metadata": {"source": "demo_seed", "name": "frontend-modules"},
-            },
-        ]
+PROMPT = """Answer the question using ONLY the numbered context passages below.
+Cite every claim with the passage number in square brackets, like [1] or [2][3].
+If the passages do not contain the answer, say exactly what is missing. Use concise markdown.
 
-    _shared: Optional["RAGService"] = None
+Context:
+{context}
 
-    @classmethod
-    def shared(cls) -> "RAGService":
-        if cls._shared is None:
-            cls._shared = cls()
-        return cls._shared
+Question: {question}"""
 
-    def ingest_markdown(self, markdown_text: str, metadata: Optional[Dict[str, Any]] = None) -> int:
-        chunks = [chunk.strip() for chunk in markdown_text.split("\n\n") if chunk.strip()]
-        for index, chunk in enumerate(chunks or [markdown_text]):
-            self.documents.append({"content": chunk, "metadata": {"chunk": index, **(metadata or {})}})
-        return len(chunks or [markdown_text])
 
-    def ingest_structured_data(self, data: Dict[str, Any]) -> int:
-        name = data.get("name") or "Untitled"
-        category = data.get("category") or "General"
-        description = data.get("description") or ""
-        tags = ", ".join(data.get("tags") or [])
-        attributes = data.get("attributes") or {}
-        markdown = f"# {name}\n\nCategory: {category}\nTags: {tags}\nAttributes: {attributes}\n\n{description}"
-        return self.ingest_markdown(markdown, {"source": "structured_form", "name": name, "category": category})
+def _extractive(question: str, results: List[dict]) -> str:
+    terms = {t for t in re.findall(r"[a-z0-9]+", question.lower()) if len(t) > 3}
+    best: List[str] = []
+    for number, result in enumerate(results[:3], start=1):
+        for sentence in re.split(r"(?<=[.!?])\s+", result["chunk"]):
+            if terms & set(re.findall(r"[a-z0-9]+", sentence.lower())):
+                best.append(f"{sentence.strip()} [{number}]")
+                break
+    return " ".join(best) or "No passage in the knowledge base matches this question."
 
-    def query(self, question: str, k: int = 4) -> List[Dict[str, Any]]:
-        words = {part.lower() for part in question.split() if len(part) > 2}
 
-        def score(doc: Dict[str, Any]) -> int:
-            content = doc["content"].lower()
-            return sum(1 for word in words if word in content)
-
-        ranked = sorted(self.documents, key=score, reverse=True)
-        top = ranked[: max(1, k)]
-        max_score = max([score(doc) for doc in top] or [1]) or 1
-        results: List[Dict[str, Any]] = []
-        for index, doc in enumerate(top):
-            raw_score = score(doc)
-            metadata = doc.get("metadata") or {}
-            source = metadata.get("name") or metadata.get("source") or f"demo-doc-{index + 1}"
-            results.append(
-                {
-                    "source": source,
-                    "chunk": doc["content"],
-                    "content": doc["content"],
-                    "score": round(0.58 + (raw_score / max_score) * 0.37, 2),
-                    "reason": "Keyword overlap with reviewer question" if raw_score else "Fallback context for public demo",
-                    "metadata": metadata,
-                }
-            )
-        return results
+async def answer(question: str, *, k: int = 5, documents: Optional[List[Document]] = None, model: Optional[str] = None) -> Dict[str, Any]:
+    started = time.perf_counter()
+    results = knowledge_base.search(question, k=k, extra=documents or [])
+    if not results:
+        return {
+            "answer": "I couldn't find anything in the knowledge base about that. Try different words, or add a document that covers it.",
+            "sources": [],
+            "mode": "retrieval",
+            "model_used": None,
+            "attempts": [],
+            "latency_ms": round((time.perf_counter() - started) * 1000, 1),
+        }
+    context = "\n\n".join(f"[{i + 1}] ({r['source']})\n{r['chunk']}" for i, r in enumerate(results))
+    try:
+        result = await ai_client.complete(
+            [{"role": "user", "content": PROMPT.format(context=context, question=question)}], model=model, temperature=0.2, max_tokens=900
+        )
+        text, mode, model_used, attempts = result.text, "ai", result.model, result.attempts
+    except AIUnavailable as exc:
+        text, mode, model_used, attempts = _extractive(question, results), "extractive", "rules:extractive", exc.attempts
+    cited = sorted({int(n) for n in re.findall(r"\[(\d+)\]", text) if 0 < int(n) <= len(results)})
+    return {
+        "answer": text,
+        "sources": results,
+        "cited": cited,
+        "mode": mode,
+        "model_used": model_used,
+        "attempts": attempts,
+        "latency_ms": round((time.perf_counter() - started) * 1000, 1),
+    }

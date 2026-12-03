@@ -1,4 +1,4 @@
-# Mock-safe backend runtime (works on Python 3.10 - 3.14, and on Vercel)
+# Backend runtime (Python 3.10 - 3.14, also used on Vercel)
 fastapi>=0.115,<1.0
 uvicorn[standard]>=0.30
 pydantic>=2.9,<3
@@ -7,11 +7,9 @@ python-multipart>=0.0.18
 python-dotenv>=1.0
 Pillow>=11.0
 psutil>=6.0
-
-# Smoke tests
-pytest>=8.0
 httpx>=0.27
 
-# Optional real-mode extensions are intentionally not required for the public
-# portfolio demo. Install torch/transformers/pgvector/rembg separately when
-# enabling GPU-backed inference or PostgreSQL vector search.
+# Tests
+pytest>=8.0
+
+# Real AI comes from OpenRouter (set OPENROUTER_API_KEY in backend/.env); no local model weights needed.

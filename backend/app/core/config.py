@@ -3,50 +3,44 @@ from functools import lru_cache
 from pathlib import Path
 from typing import List
 
-from pydantic import Field, field_validator
+from pydantic import field_validator
 from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
     APP_NAME: str = "VisionQuest"
-    APP_VERSION: str = "0.2.0-demo"
+    APP_VERSION: str = "1.0.0"
     ENV: str = "development"
-    DEBUG: bool = True
-    USE_MOCK_MODE: bool = True
+    DEBUG: bool = False
 
     API_PREFIX: str = "/api/v1"
     API_HOST: str = "0.0.0.0"
     API_PORT: int = 8000
     FRONTEND_PORT: int = 3000
 
-    DEVICE: str = "auto"
-    MAX_WORKERS: int = 4
-    MAX_BATCH_SIZE: int = 10
+    # --- Real AI via OpenRouter (free models). Without a key the API falls back to rule-based answers. ---
+    OPENROUTER_API_KEY: str = ""
+    OPENROUTER_BASE_URL: str = "https://openrouter.ai/api/v1"
+    # Comma-separated preference order; live free models are appended automatically as fallbacks.
+    OPENROUTER_VISION_MODELS: str = "google/gemma-4-31b-it:free,nvidia/nemotron-3.5-super-vl:free,google/gemma-4-26b-a4b-it:free"
+    OPENROUTER_TEXT_MODELS: str = (
+        "google/gemma-4-31b-it:free,nvidia/nemotron-3-ultra-550b-a55b:free,"
+        "baidu/ernie-5.5-flash-preview:free,nvidia/nemotron-3.5-super-vl:free"
+    )
+    AI_TIMEOUT_SECONDS: float = 40.0
+    APP_URL: str = ""  # sent to OpenRouter as HTTP-Referer (optional)
 
-    DEFAULT_CAPTION_MODEL: str = "demo-blip2"
-    DEFAULT_VQA_MODEL: str = "demo-vqa"
-    DEFAULT_LLM_MODEL: str = "demo-qwen"
-
-    UPLOAD_DIR: str = "./data/uploads"
-    OUTPUT_DIR: str = "./data/outputs"
-    KB_DIR: str = "./data/kb"
-    MODEL_CACHE_DIR: str = "./models"
-
-    ENABLE_NSFW_FILTER: bool = True
-    ENABLE_FACE_BLUR: bool = False
-    CONTENT_FILTER_LEVEL: str = "medium"
-    MAX_FILE_SIZE: int = 10 * 1024 * 1024
-
-    DATABASE_URL: str = "postgresql://postgres:postgres@localhost:5432/visionquest"
-    LOG_LEVEL: str = "INFO"
+    @property
+    def ai_enabled(self) -> bool:
+        return bool(self.OPENROUTER_API_KEY.strip())
 
     @property
     def ALLOWED_ORIGINS(self) -> List[str]:
         return [
             f"http://localhost:{self.FRONTEND_PORT}",
             f"http://127.0.0.1:{self.FRONTEND_PORT}",
-            f"http://localhost:{self.API_PORT}",
-            f"http://127.0.0.1:{self.API_PORT}",
+            "http://localhost:4173",
+            "http://127.0.0.1:4173",
             *[o.strip() for o in os.getenv("EXTRA_ALLOWED_ORIGINS", "").split(",") if o.strip()],
         ]
 
@@ -57,43 +51,9 @@ class Settings(BaseSettings):
             raise ValueError("ENV must be development, testing, or production")
         return value
 
-    @field_validator("DEVICE")
-    @classmethod
-    def validate_device(cls, value: str) -> str:
-        valid = {"auto", "cpu", "cuda", "mps"}
-        if value not in valid and not value.startswith("cuda:"):
-            raise ValueError("DEVICE must be auto, cpu, cuda, mps, or cuda:N")
-        return value
-
-    @field_validator("CONTENT_FILTER_LEVEL")
-    @classmethod
-    def validate_filter_level(cls, value: str) -> str:
-        if value not in {"off", "low", "medium", "high"}:
-            raise ValueError("CONTENT_FILTER_LEVEL must be off, low, medium, or high")
-        return value
-
-    @field_validator("UPLOAD_DIR", "OUTPUT_DIR", "KB_DIR", "MODEL_CACHE_DIR")
-    @classmethod
-    def ensure_directories(cls, value: str) -> str:
-        # Serverless hosts (Vercel) only allow writes under /tmp.
-        if os.getenv("VERCEL") and not value.startswith("/tmp"):
-            value = str(Path("/tmp/visionquest") / Path(value).name)
-        try:
-            Path(value).mkdir(parents=True, exist_ok=True)
-        except OSError:
-            pass
-        return value
-
-    @property
-    def is_development(self) -> bool:
-        return self.ENV == "development"
-
-    @property
-    def is_production(self) -> bool:
-        return self.ENV == "production"
-
     model_config = {
-        "env_file": ".env",
+        # backend/.env (preferred) or .env in the current working directory
+        "env_file": (str(Path(__file__).resolve().parents[2] / ".env"), ".env"),
         "env_file_encoding": "utf-8",
         "extra": "ignore",
     }

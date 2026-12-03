@@ -1,6 +1,6 @@
 // Regenerates docs/demo/screenshots/*.png, docs/demo/cover.png and docs/demo/demo/demo-tour.webm.
-// Starts the FastAPI backend (mock mode) and the Vite dev server, then drives every view in live-API mode.
-// Requires the Python deps: pip install -r backend/requirements.txt
+// Starts the FastAPI backend and the Vite dev server, then drives every view.
+// For real AI output, put OPENROUTER_API_KEY in backend/.env first (free models can take a while).
 import { chromium } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import fs from 'node:fs/promises'
@@ -20,15 +20,10 @@ await fs.rm(videoDir, { recursive: true, force: true })
 await fs.mkdir(screenshotDir, { recursive: true })
 await fs.mkdir(videoDir, { recursive: true })
 
-const backend = spawn(python, ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', '8000'], {
-  cwd: path.join(root, 'backend'),
-  env: { ...process.env, USE_MOCK_MODE: 'true' },
-  stdio: 'ignore',
-  shell: isWin,
-})
+const backend = spawn(python, ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', '8000'], { cwd: path.join(root, 'backend'), stdio: 'ignore', shell: isWin })
 const frontend = spawn('npm', ['run', 'dev', '--', '--host', '127.0.0.1', '--port', '4177'], { cwd: appDir, stdio: 'ignore', shell: isWin })
 
-async function waitFor(url, timeoutMs = 30000) {
+async function waitFor(url, timeoutMs = 40000) {
   const started = Date.now()
   while (Date.now() - started < timeoutMs) {
     try {
@@ -45,79 +40,71 @@ const browser = await chromium.launch()
 try {
   await waitFor('http://127.0.0.1:8000/api/v1/health/')
   await waitFor('http://127.0.0.1:4177/')
-  const context = await browser.newContext({
-    viewport: { width: 1440, height: 980 },
-    recordVideo: { dir: videoDir, size: { width: 1440, height: 980 } },
-  })
+  const context = await browser.newContext({ viewport: { width: 1440, height: 960 }, recordVideo: { dir: videoDir, size: { width: 1440, height: 960 } } })
   const page = await context.newPage()
   const idle = async () => {
-    await page.waitForFunction(() => !document.querySelector('.primary-action .spin'))
-    await page.waitForTimeout(300)
+    await page.waitForFunction(() => !document.querySelector('.animate-spin'), null, { timeout: 180000 })
+    await page.waitForTimeout(400)
+  }
+  const open = async (label) => {
+    await page.getByRole('navigation').getByRole('button', { name: label }).click()
+    await page.waitForTimeout(500)
   }
   const shot = (file) => page.screenshot({ path: path.join(screenshotDir, file), fullPage: true })
-  const open = async (label) => {
-    await page.getByRole('button', { name: label, exact: true }).click()
-    await page.waitForTimeout(400)
-    await idle()
-  }
 
   await page.goto('http://127.0.0.1:4177/', { waitUntil: 'networkidle' })
-  await page.getByText('Live API · mock-safe models').waitFor()
-  await shot('01-workspace-overview.png')
-
-  for (let step = 0; step < 6; step++) {
-    await page.locator('.primary-action').click()
-    await idle()
-  }
-  await shot('02-pipeline-running.png')
-
-  await open('Vision Lab')
-  await page.locator('input[type=file]').first().setInputFiles(path.join(outDir, 'cover.png'))
-  await page.waitForSelector('.swatches')
+  await page.getByRole('button', { name: 'Warning sign' }).click()
+  await page.getByText('Analysis').first().waitFor({ timeout: 180000 })
   await idle()
-  await page.locator('.inline-form input').fill('What color is this image?')
+  await page.getByPlaceholder('Ask a question about the image…').fill('What is the maximum humidity allowed, and where?')
   await page.getByRole('button', { name: 'Ask', exact: true }).click()
   await idle()
-  await shot('03-vision-lab.png')
+  await shot('01-vision-studio.png')
+
+  await open('Chat')
+  await page.getByPlaceholder(/Message VisionQuest/).fill('How does VisionQuest choose which AI model answers?')
+  await page.keyboard.press('Enter')
+  await idle()
+  await shot('02-chat.png')
 
   await open('Knowledge Base')
-  await page.getByRole('button', { name: 'Add to knowledge base' }).click()
+  await page.getByPlaceholder('Title (optional)').fill('Archive handling rules')
+  await page.getByPlaceholder(/Paste notes/).fill('Room B-12 holds paper artifacts. Humidity must stay below 45% RH. Handlers must log every humidity check and wear cotton gloves.')
+  await page.getByRole('button', { name: 'Add note' }).click()
+  await page.getByPlaceholder(/How do I deploy/).fill('What are the rules for handling artifacts in room B-12?')
+  await page.getByRole('button', { name: 'Answer', exact: true }).click()
   await idle()
-  await page.locator('#kb-query').fill('amber tags humidity provenance')
-  await page.getByRole('button', { name: 'Query evidence' }).click()
-  await idle()
-  await shot('04-knowledge-base.png')
+  await shot('03-knowledge-base.png')
 
-  await open('Agent Trace')
-  await page.locator('.inline-form input').fill('What evidence covers amber tags?')
+  await open('Agent')
   await page.getByRole('button', { name: 'Run agent' }).click()
   await idle()
-  await shot('05-agent-trace.png')
+  await shot('04-agent.png')
 
-  await open('Adventure State')
-  await page.locator('.adventure-card .secondary-action').click()
+  await open('Pipeline')
+  await page.getByRole('button', { name: 'Run full pipeline' }).click()
   await idle()
-  await page.locator('.choice-list button').first().click()
+  await shot('05-pipeline.png')
+
+  await open('Adventure')
+  await page.getByRole('button', { name: 'Begin the adventure' }).click()
   await idle()
-  await page.waitForSelector('.react-flow__node')
-  await shot('06-adventure-state.png')
+  await page.locator('[data-choice]').first().click()
+  await idle()
+  await shot('06-adventure.png')
 
   await open('API Inspector')
   await shot('07-api-inspector.png')
-  await open('System Monitor')
-  await shot('08-system-monitor.png')
-
-  await open('Workspace')
-  await page.getByRole('button', { name: /Game UI Screenshot Review/ }).click()
-  await idle()
-  await shot('09-scenario-game-ui.png')
+  await open('System')
+  await page.waitForTimeout(1500)
+  await shot('08-system.png')
 
   const video = page.video()
   await context.close()
   const videoPath = await video.path()
   await fs.copyFile(videoPath, path.join(videoDir, 'demo-tour.webm'))
   await fs.rm(videoPath, { force: true })
-  await fs.copyFile(path.join(screenshotDir, '01-workspace-overview.png'), path.join(outDir, 'cover.png'))
+  await fs.copyFile(path.join(screenshotDir, '01-vision-studio.png'), path.join(outDir, 'cover.png'))
   console.log(`Saved screenshots to ${screenshotDir}`)
 } finally {
   await browser.close()

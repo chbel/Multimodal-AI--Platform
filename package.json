@@ -1,10 +1,15 @@
 {
   "name": "vision-quest",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
+  "description": "Multimodal AI platform: vision, grounded chat, RAG, a tool-using agent and an AI adventure (React + FastAPI, deploys to Vercel).",
   "scripts": {
-    "demo:dev": "python3 -m http.server 4173 --directory demo-app",
-    "demo:build": "node -e \"require('fs').accessSync('demo-app/index.html')\"",
-    "demo:preview": "python3 -m http.server 4173 --directory demo-app"
+    "install:all": "npm ci --prefix frontend/react_app && pip install -r backend/requirements.txt",
+    "dev": "npm run dev --prefix frontend/react_app",
+    "build": "npm run build --prefix frontend/react_app",
+    "preview": "npm run preview --prefix frontend/react_app",
+    "typecheck": "npm run typecheck --prefix frontend/react_app",
+    "backend": "cd backend && python -m uvicorn app.main:app --reload --port 8000",
+    "test": "cd backend && python -m pytest tests -q"
   }
 }

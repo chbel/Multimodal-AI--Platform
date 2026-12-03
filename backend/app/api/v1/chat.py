@@ -1,31 +1,48 @@
-from fastapi import APIRouter, HTTPException
-from fastapi.responses import StreamingResponse
+from typing import Any, Dict, List, Literal, Optional
 
-from app.schemas.chat import ChatRequest, ChatResponse
-from app.services.chat_service import ChatService
+from fastapi import APIRouter
+from pydantic import BaseModel, Field
+
+from app.knowledge.index import documents_from_payload
+from app.services import chat_service
 
 router = APIRouter(prefix="/chat", tags=["NLP - Chat"])
-chat_service = ChatService()
 
 
-@router.post("/", response_model=ChatResponse)
+class Message(BaseModel):
+    role: Literal["system", "user", "assistant"]
+    content: str
+
+
+class ChatRequest(BaseModel):
+    model_config = {"protected_namespaces": ()}
+    messages: List[Message] = Field(min_length=1)
+    system_prompt: Optional[str] = None
+    model: Optional[str] = None
+    temperature: float = Field(default=0.6, ge=0.0, le=2.0)
+    max_tokens: int = Field(default=900, ge=16, le=4000)
+    use_knowledge: bool = False
+    documents: List[Dict[str, Any]] = Field(default_factory=list, description="User documents [{id,title,text}] to ground on")
+    stream: bool = False
+
+
+@router.post("/")
 async def chat_completion(request: ChatRequest):
-    try:
-        if request.stream:
-            return StreamingResponse(
-                (f"data: {chunk}\n\n" for chunk in chat_service.generate_stream(request)),
-                media_type="text/event-stream",
-            )
-        return await chat_service.generate_response(request)
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Chat error: {exc}")
+    model = request.model if request.model and request.model not in ("qwen", "demo-qwen") else None
+    return await chat_service.reply(
+        [m.model_dump() for m in request.messages],
+        system_prompt=request.system_prompt,
+        use_knowledge=request.use_knowledge,
+        documents=documents_from_payload(request.documents),
+        model=model,
+        temperature=request.temperature,
+        max_tokens=request.max_tokens,
+    )
 
 
 @router.get("/models")
 async def get_available_models():
-    return {
-        "models": [
-            {"id": "demo-qwen", "name": "Demo Qwen-compatible responder"},
-            {"id": "demo-llama", "name": "Demo Llama-compatible responder"},
-        ]
-    }
+    from app.ai import catalog
+
+    models = await catalog.refresh()
+    return {"models": [{"id": m.id, "name": m.name} for m in models] or [{"id": "auto", "name": "Automatic"}]}

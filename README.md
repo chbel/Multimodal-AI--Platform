@@ -1,263 +1,129 @@
 # VisionQuest
 
-VisionQuest is a portfolio-ready multimodal AI demo platform. It presents image captioning, visual question answering, chat, RAG retrieval, agent orchestration, model management, and an interactive adventure flow through one FastAPI API shape and one React console.
+VisionQuest is a multimodal AI platform. You can understand images, chat with an assistant grounded in your own documents, run a tool-using agent, chain everything into a pipeline, and play an adventure run by an AI game master. It is a React + TypeScript console on top of a FastAPI backend, and it deploys to **Vercel** as a single project.
 
-The whole stack (React console **and** FastAPI backend) deploys to Vercel as one project. The backend runs in mock-safe mode, so it needs no GPU, model weights, PostgreSQL, pgvector or API keys, yet every button in the UI calls a real endpoint. If the API is unreachable, the console falls back to built-in sample data instead of breaking.
+Real answers come from **OpenRouter free models** (vision + text). The backend reads OpenRouter's live list of free models and automatically falls back to the next model when one is rate-limited or retired. Without an API key every feature still works with clearly labelled rule-based answers.
 
-| Item | Status |
+| | |
 | --- | --- |
-| Hosting | Vercel: static React build + Python serverless function for the API |
-| Backend tests | `11 passed` in mock mode |
-| Frontend build | Vite + TypeScript, typecheck clean |
-| Demo assets | `docs/demo/screenshots/`, `docs/demo/demo/demo-tour.webm` |
-| Portfolio slug | `vision-quest` |
+| Frontend | React 18, TypeScript, Vite, Tailwind CSS, React Flow, react-markdown |
+| Backend | FastAPI, Pydantic v2, httpx, Pillow |
+| AI | OpenRouter free models (Gemma 4, Nemotron VL, …) with automatic fallback |
+| Retrieval | BM25 index over the project docs + your own documents |
+| Hosting | Vercel: static build + Python serverless function (`api/index.py`) |
+| Tests | 26 backend tests (pytest) with a scripted fake model, no network needed |
 
-## Product Walkthrough
+## Features
 
-```mermaid
-flowchart LR
-    A[Upload or select demo image] --> B[Caption module]
-    B --> C[VQA module]
-    C --> D[RAG context retrieval]
-    D --> E[Agent plan]
-    E --> F[Adventure state update]
-    F --> G[History DAG and screenshot-ready state]
-```
+| View | What it does |
+| --- | --- |
+| **Vision Studio** | Drop, paste or pick an image. Get a caption, a description, detected objects with confidence and location, tags, the text in the image (OCR), safety notes and dominant colors. Then have a **multi-turn conversation** about the image. |
+| **Chat** | Saved conversations with personas (assistant, engineer, teacher, critic). With *Use knowledge* on, answers are grounded in the knowledge base and list numbered sources. |
+| **Knowledge Base** | Add notes, import `.md/.txt/.csv/.json` files, or turn an image into a document with the vision model. Ask questions and get **cited answers** with the retrieved passages, BM25 scores and highlighted matches. |
+| **Agent** | A ReAct agent that plans, calls tools (`search_knowledge`, `analyze_image`, `calculate`, `save_note`), reads the results and iterates. Every step is shown with its thought, input, output, model and timing. |
+| **Pipeline** | One image + one goal → vision analysis → visual answer → knowledge retrieval → agent report, with live progress per step. |
+| **Adventure** | Create a character, pick or describe a world, and play with choices or free text. Health, mana, gold and inventory change with your actions, and a story map (React Flow) grows with every beat. |
+| **API Inspector** | Every request and response the UI makes, with per-endpoint latency and error statistics. |
+| **System** | Backend health, AI status, a live table of free OpenRouter models, model selection (auto or a specific model), and a reset for local data. |
 
-The first screen is the product console itself, not a marketing splash. The left rail controls the demo modules, the center panel visualizes the active image/task, and the right panel shows query, answer, telemetry, and reproducible state.
+Your library, chats, agent runs and saved game are kept in the browser (localStorage) and sent with each request. The backend stays stateless, so nothing is lost when Vercel starts a fresh serverless instance.
 
-The current demo includes four reviewer scenarios:
+## Screenshots
 
-| Scenario | What it demonstrates | Screenshot value |
-| --- | --- | --- |
-| Museum Archive Intake | caption, VQA, RAG evidence, safe action planning | First-screen product overview |
-| Game UI Screenshot Review | HUD parsing, branch state, inventory delta | More realistic interaction flow |
-| Research Diagram QA | architecture diagram QA and citation reasoning | Technical explanation surface |
-| Product Dashboard Audit | deployment/runbook validation and telemetry | Ops-ready portfolio proof |
+![VisionQuest Vision Studio](docs/demo/cover.png)
+
+All screenshots are in [`docs/demo/screenshots/`](docs/demo/screenshots/): `01-vision-studio.png`, `02-chat.png`, `03-knowledge-base.png`, `04-agent.png`, `05-pipeline.png`, `06-adventure.png`, `07-api-inspector.png`, `08-system.png`. A video walkthrough is at `docs/demo/demo/demo-tour.webm`. Regenerate them all with `npm run capture:demo` in `frontend/react_app`.
 
 ## Architecture
 
 ```mermaid
-graph TD
-    U[Reviewer / Interviewer] --> UI[React Vite Demo Console]
-    UI -->|same-origin /api/v1| API[FastAPI on Vercel Python function]
-    UI -.->|API unreachable| M[Built-in sample data]
-    API --> CAP[Caption Router]
-    API --> VQA[VQA Router]
-    API --> CHAT[Chat Router]
-    API --> RAG[RAG Router]
-    API --> AGENT[Agent Router]
-    API --> GAME[Game Router]
-    API --> HIST[History DAG Router]
-    API --> MODEL[Model Manager]
-    RAG --> MEM[In-memory demo store]
-    HIST --> MEM
-    MODEL --> GPU[(Optional local GPU models)]
-    RAG --> PG[(Optional PostgreSQL + pgvector)]
+graph LR
+    UI[React console] -->|/api/v1| API[FastAPI]
+    API --> VIS[Vision service]
+    API --> CHAT[Chat service]
+    API --> RAG[RAG service]
+    API --> AGENT[Agent loop]
+    API --> GAME[Game master]
+    RAG --> KB[(BM25 index: docs + your library)]
+    AGENT --> KB
+    AGENT --> VIS
+    VIS --> OR[OpenRouter free models]
+    CHAT --> OR
+    RAG --> OR
+    AGENT --> OR
+    GAME --> OR
+    OR -.->|no key / all busy| RULES[Rule-based fallback]
 ```
 
-## Data Flow
+How one AI call works (`backend/app/ai/`):
 
-```mermaid
-sequenceDiagram
-    participant UI as React Console
-    participant API as FastAPI
-    participant V as Vision Adapter
-    participant R as RAG Store
-    participant A as Agent
-    participant G as Game State
+1. `catalog.py` fetches `openrouter.ai/api/v1/models`, keeps the `:free` models and caches them for an hour.
+2. It builds a chain: your selected model, then the configured preferences, then any other live free model with the needed capability (vision or text).
+3. `client.py` tries each model in turn. A 429 / 5xx / timeout moves on to the next one, and every attempt is reported back to the UI.
+4. `jsonutil.py` extracts JSON from the reply (code fences, extra prose, trailing commas), so structured output works even on models without JSON mode.
 
-    UI->>API: POST /caption or static demo action
-    API->>V: Extract image metadata or run real model
-    V-->>API: Caption payload
-    UI->>API: POST /vqa
-    API->>V: Visual question
-    V-->>API: Answer payload
-    UI->>API: POST /rag/query
-    API->>R: Retrieve context
-    R-->>API: Evidence chunks
-    API->>A: Plan next action
-    A->>G: Apply state delta
-    G-->>UI: Narrative + DAG node
-```
-
-## Module Organization
-
-```mermaid
-flowchart TB
-    ROOT[vision-quest]
-    ROOT --> BACK[backend/app]
-    BACK --> API[api/v1 routes]
-    BACK --> SVC[services]
-    BACK --> SCH[schemas]
-    BACK --> CORE[core config]
-    BACK --> DB[database optional adapters]
-    ROOT --> FRONT[frontend/react_app]
-    FRONT --> APP[static demo console]
-    FRONT --> BUILD[Vite static build]
-    ROOT --> DOCS[docs/demo assets]
-    ROOT --> WF[vercel.json]
-```
-
-## Technology Stack
-
-| Layer | Technology | Portfolio purpose |
-| --- | --- | --- |
-| Frontend | React, TypeScript, Vite, CSS | Static interactive demo and screenshot surface |
-| Backend | FastAPI, Pydantic, Uvicorn | Stable API shape for local smoke tests |
-| Vision demo | Pillow metadata heuristics | GPU-free caption/VQA compatibility path |
-| RAG demo | In-memory seeded chunks | Retrieval flow without pgvector dependency |
-| Optional AI stack | PyTorch, Transformers, pgvector | Real inference path for local extension |
-| Testing | pytest, FastAPI TestClient, Playwright | Backend smoke plus screenshot/video generation |
-| Deployment | Vercel (static build + `api/index.py` Python function) | One URL for UI and API |
-
-## API Surface
-
-| Capability | Endpoint | Demo behavior |
-| --- | --- | --- |
-| Health | `GET /api/v1/health/` | Returns mock mode, model readiness, CPU/RAM telemetry |
-| Caption | `POST /api/v1/caption/` | Reads image dimensions and dominant color |
-| VQA | `POST /api/v1/vqa/` | Answers color/size/safety questions with evidence and reasoning |
-| Chat | `POST /api/v1/chat/` | Returns deterministic assistant text and optional state delta |
-| RAG | `POST /api/v1/rag/ingest/structured`, `GET /api/v1/rag/query` | Returns source, chunk, score, reason, and metadata |
-| Agent | `POST /api/v1/agent/chat`, `POST /api/v1/agent/process-image` | Simulates tool planning, trace steps, and next actions |
-| Game | `POST /api/v1/game/start`, `POST /api/v1/game/act` | Updates narrative, branch id, choices, and state delta |
-| History | `GET /api/v1/history/dag` | Returns screenshot-ready flow nodes, edges, and summary |
-
-## Local Setup
+## Run locally
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r backend/requirements.txt
-cd frontend/react_app && npm ci
+cd frontend/react_app && npm ci && cd ../..
 ```
 
-## Run Locally
+Enable real AI (free):
 
-Start the backend (terminal 1):
+1. Create a key at https://openrouter.ai/keys
+2. Create `backend/.env` with `OPENROUTER_API_KEY=sk-or-...` (see `backend/.env.example`). The file is git-ignored.
+
+Start the backend (terminal 1) and the frontend (terminal 2):
 
 ```bash
-cd backend
-USE_MOCK_MODE=true python -m uvicorn app.main:app --reload --port 8000
+cd backend && python -m uvicorn app.main:app --reload --port 8000
+cd frontend/react_app && npm run dev        # http://localhost:3000
 ```
 
-Start the frontend (terminal 2):
+The sidebar shows **AI online · OpenRouter** when the key works, or **Rules only** without it. API docs are at http://localhost:8000/api/v1/docs.
+
+To preview the production build: `npm run build && npm run preview` in `frontend/react_app` (http://localhost:4173, `/api` proxied to :8000).
+
+## Test
 
 ```bash
-cd frontend/react_app
-npm run dev          # http://localhost:3000, /api is proxied to :8000
-```
-
-The sidebar shows **Live API · mock-safe models** when the frontend is talking to the backend, or **Offline · sample data** when it is not. Interactive API docs: http://localhost:8000/api/v1/docs
-
-Production build preview (same as Vercel):
-
-```bash
-cd frontend/react_app
-npm run build && npm run preview   # http://localhost:4173, /api proxied to :8000
-```
-
-Make targets (`make backend`, `make frontend`, `make test`, `make build`, `make capture`) wrap the same commands.
-
-## Test And Build
-
-```bash
-cd backend && USE_MOCK_MODE=true python -m pytest tests -q     # 11 tests
+cd backend && python -m pytest tests -q                 # 26 tests, no network or key needed
 cd frontend/react_app && npm run typecheck && npm run build
-npm run capture:demo     # regenerates docs/demo screenshots + video (starts backend and frontend itself)
+npm run capture:demo                                    # regenerate docs/demo screenshots + video
 ```
 
-## Deployment
+The tests replace the model with a scripted fake. They cover JSON parsing, fallback between models on rate limits, the agent's tool loop, stateless game turns and clamping, BM25 ranking, cited answers, and every rule-based fallback.
 
-```mermaid
-flowchart LR
-    C[Push to main] --> V[Vercel]
-    V --> N[npm ci + vite build]
-    V --> F[api/index.py Python function]
-    N --> URL[your-project.vercel.app]
-    F --> URL
+## Deploy to Vercel
+
+1. Import the GitHub repository in Vercel (**Add New → Project**). Keep the root directory as `/`; everything else comes from `vercel.json`.
+2. In **Settings → Environment Variables** add `OPENROUTER_API_KEY`.
+3. Deploy. Every push to `main` redeploys.
+
+Details, limits and checks: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Endpoint reference: [docs/API.md](docs/API.md).
+
+## Project layout
+
+```
+api/index.py                 Vercel Python function (wraps the FastAPI app)
+backend/app/ai/              OpenRouter client, live model catalog, JSON extraction
+backend/app/knowledge/       BM25 index, chunking, built-in docs
+backend/app/services/        vision, chat, rag, agent, game
+backend/app/api/v1/          HTTP routes
+backend/tests/               pytest suite with a fake model
+frontend/react_app/src/      React console (views/, components/, lib/)
+frontend/gradio_app/         optional Gradio UI (caption + VQA)
+frontend/pyqt_app/           optional desktop client
 ```
 
-Deployment is configured in `vercel.json` at the repo root:
+## Limits
 
-- The React app in `frontend/react_app` is built and served as static files.
-- `api/index.py` wraps the FastAPI app as a Python serverless function; every `/api/*` request goes to it, so the UI and the API share one domain and no CORS setup is needed. Python dependencies come from the root `requirements.txt`.
-
-To deploy: on vercel.com choose **Add New → Project**, import this GitHub repository, keep the root directory as `/`, and click **Deploy**. No environment variables are required. Every push to `main` redeploys.
-
-Note: serverless instances are stateless, so notes added to the knowledge base and adventure progress are kept in memory and can reset when Vercel starts a fresh instance. Connect PostgreSQL + pgvector (`USE_MOCK_MODE=false`, `DATABASE_URL`) for persistence.
-
-## Demo Assets
-
-| Asset | Path |
+| Limit | Handling |
 | --- | --- |
-| Cover image | `docs/demo/cover.png` |
-| Guided video | `docs/demo/demo/demo-tour.webm` |
-| Workspace overview | `docs/demo/screenshots/01-workspace-overview.png` |
-| Pipeline running | `docs/demo/screenshots/02-pipeline-running.png` |
-| Vision Lab | `docs/demo/screenshots/03-vision-lab.png` |
-| Knowledge Base | `docs/demo/screenshots/04-knowledge-base.png` |
-| Agent Trace | `docs/demo/screenshots/05-agent-trace.png` |
-| Adventure State | `docs/demo/screenshots/06-adventure-state.png` |
-| API Inspector | `docs/demo/screenshots/07-api-inspector.png` |
-| System Monitor | `docs/demo/screenshots/08-system-monitor.png` |
-| Alternate scenario | `docs/demo/screenshots/09-scenario-game-ui.png` |
-
-## Recording Flow
-
-```mermaid
-journey
-    title Interviewer Demo Tour
-    section First screen
-      Open the Vercel URL: 5: Reviewer
-      Inspect scenario cards and pipeline: 5: Reviewer
-    section Product flow
-      Run next step twice: 4: Reviewer
-      Open Vision Lab and Knowledge Base: 5: Reviewer
-      Inspect Agent Trace and Adventure State: 5: Reviewer
-    section Engineering proof
-      Open API Inspector: 5: Reviewer
-      Open System Monitor: 4: Reviewer
-      Switch to Game UI scenario: 4: Reviewer
-```
-
-## Interview Highlights
-
-```mermaid
-mindmap
-  root((VisionQuest))
-    Mock-safe demo
-      no GPU required
-      deterministic screenshots
-      static Vercel deploy
-    API design
-      one v1 surface
-      independent routers
-      typed schemas
-    AI workflow
-      vision
-      RAG
-      agent planning
-      adventure state
-    Engineering
-      smoke tests
-      Playwright capture
-      deployment workflow
-```
-
-Key points for reviewers:
-
-1. The project demonstrates how to present heavyweight AI workflows without making the public demo depend on heavyweight infrastructure.
-2. The backend keeps a realistic API contract, so the mock-safe demo can be replaced by real model adapters later.
-3. The UI is designed for portfolio evidence: first-screen product view, reproducible states, screenshots, and a short guided video.
-4. The README maps architecture, data flow, deployment, API surface, and module organization with diagrams.
-
-## Known Risks
-
-| Risk | Current handling |
-| --- | --- |
-| Real BLIP/LLaVA/Qwen model weights are not bundled | Public demo uses deterministic adapters |
-| PostgreSQL/pgvector may not be available locally | Demo RAG/history use in-memory data |
-| GPU inference can vary by hardware | GPU mode is opt-in and documented separately |
-| Serverless memory is not persistent | In-memory notes/game state may reset between instances; optional PostgreSQL adds persistence |
+| Free models are rate-limited and can be slow (5–30 s) | Automatic fallback across models; the UI shows progress and which model answered |
+| Free models change over time | The catalog is read live from OpenRouter; nothing is hard-wired |
+| Vercel functions are stateless and time-limited (60 s) | Client-side persistence; the agent has a 50 s budget and returns its best answer |
+| Uploads are limited to 4.5 MB on Vercel | Images are resized to 1600 px JPEG in the browser before upload |

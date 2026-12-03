@@ -6,12 +6,18 @@
   "framework": null,
   "functions": {
     "api/index.py": {
-      "includeFiles": "backend/app/**",
-      "maxDuration": 10
+      "includeFiles": "{backend/app/**,README.md,docs/*.md}",
+      "maxDuration": 60
     }
   },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/index" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
   ]
 }

@@ -3,39 +3,87 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    color-scheme: dark;
+  }
   body {
     @apply bg-gray-950 text-gray-100 antialiased selection:bg-brand-500/30;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   }
 }
 
-@layer components {
-  .btn-primary {
-    @apply px-4 py-2 bg-brand-600 hover:bg-brand-500 text-white rounded-lg transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed;
-  }
-
-  .btn-secondary {
-    @apply px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-lg transition-colors font-medium border border-gray-700;
-  }
-
-  .card-glass {
-    @apply bg-gray-900/50 backdrop-blur-md border border-gray-800 rounded-2xl shadow-xl;
-  }
-
-  .input-field {
-    @apply bg-gray-800/50 border border-gray-700 rounded-lg px-4 py-2 focus:outline-none focus:border-brand-500 transition-colors placeholder:text-gray-500;
-  }
+/* Markdown answers from the models */
+.prose-vq {
+  @apply text-sm leading-relaxed text-gray-200;
+}
+.prose-vq > * + * {
+  @apply mt-3;
+}
+.prose-vq h1,
+.prose-vq h2,
+.prose-vq h3,
+.prose-vq h4 {
+  @apply font-semibold text-white;
+}
+.prose-vq h1 {
+  @apply text-lg;
+}
+.prose-vq h2 {
+  @apply text-base;
+}
+.prose-vq ul {
+  @apply list-disc space-y-1 pl-5;
+}
+.prose-vq ol {
+  @apply list-decimal space-y-1 pl-5;
+}
+.prose-vq a {
+  @apply text-brand-300 underline;
+}
+.prose-vq strong {
+  @apply text-white;
+}
+.prose-vq code {
+  @apply rounded bg-gray-800 px-1 py-0.5 font-mono text-[0.85em] text-amber-200;
+}
+.prose-vq pre {
+  @apply overflow-x-auto rounded-lg border border-gray-800 bg-gray-950 p-3;
+}
+.prose-vq pre code {
+  @apply bg-transparent p-0 text-gray-200;
+}
+.prose-vq blockquote {
+  @apply border-l-2 border-brand-600 pl-3 text-gray-400;
+}
+.prose-vq table {
+  @apply w-full border-collapse text-left text-xs;
+}
+.prose-vq th,
+.prose-vq td {
+  @apply border border-gray-800 px-2 py-1;
+}
+.prose-vq th {
+  @apply bg-gray-900 text-gray-100;
 }
 
-/* Custom Scrollbar */
+/* React Flow controls in the dark theme */
+.react-flow__controls button {
+  @apply border-gray-700 bg-gray-900 fill-gray-300 text-gray-300;
+}
+.react-flow__controls button:hover {
+  @apply bg-gray-800;
+}
+.react-flow__edge-textbg {
+  fill: #070a11;
+}
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
-
 ::-webkit-scrollbar-track {
   @apply bg-transparent;
 }
-
 ::-webkit-scrollbar-thumb {
-  @apply bg-gray-800 rounded-full hover:bg-gray-700;
+  @apply rounded-full bg-gray-800 hover:bg-gray-700;
 }

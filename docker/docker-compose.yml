@@ -1,16 +1,13 @@
-version: '3.8'
-
 services:
   backend:
     build: ../backend
     ports:
       - "8000:8000"
-    volumes:
-      - ../data:/app/data
-      - ../models:/app/models
+    env_file:
+      - path: ../backend/.env
+        required: false
     environment:
-      - ENV=development
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+      - ENV=production
 
   gradio:
     build: ../frontend/gradio_app
