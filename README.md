@@ -74,7 +74,7 @@ cd frontend/react_app && npm ci && cd ../..
 Enable real AI (free):
 
 1. Create a key at https://openrouter.ai/keys
-2. Create `backend/.env` with `OPENROUTER_API_KEY=sk-or-...` (see `backend/.env.example`). The file is git-ignored.
+2. Create `.env` in the project root (or `backend/.env`) with `OPENROUTER_API_KEY=sk-or-...` (see `backend/.env.example`). Both are git-ignored.
 
 Start the backend (terminal 1) and the frontend (terminal 2):
 

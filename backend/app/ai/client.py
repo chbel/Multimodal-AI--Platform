@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 
 from app.ai import catalog
+from app.ai.jsonutil import extract_json
 from app.core.config import settings
 
 RETRYABLE = {402, 404, 408, 409, 425, 429, 500, 502, 503, 504}
@@ -40,6 +41,19 @@ def _content_to_text(message: Dict[str, Any]) -> str:
     return text
 
 
+def _failure_message(attempts: List[Dict[str, Any]]) -> str:
+    """One short, readable sentence; the per-model details stay in `attempts`."""
+    errors = " ".join(str(a.get("error", "")) for a in attempts).lower()
+    if "per-day" in errors or "per day" in errors:
+        return ("The daily free AI quota on OpenRouter is used up (about 50 requests/day on a free account; "
+                "adding $10 of credits raises it to 1000/day). It resets daily. Showing a rule-based answer.")
+    if attempts and all(a.get("status") == 429 for a in attempts):
+        return "All free AI models are busy right now (rate-limited). Showing a rule-based answer; try again in a minute."
+    if attempts and all("deadline" in str(a.get("error", "")) or "network" in str(a.get("error", "")) for a in attempts):
+        return "The AI models did not respond in time. Showing a rule-based answer."
+    return f"No AI model could answer ({len(attempts)} tried). Showing a rule-based answer."
+
+
 class OpenRouterClient:
     @property
     def configured(self) -> bool:
@@ -65,13 +79,18 @@ class OpenRouterClient:
         max_tokens: int = 900,
         temperature: float = 0.4,
         deadline: Optional[float] = None,
+        required_keys: Tuple[str, ...] = (),
     ) -> AIResult:
+        """Try each model in the chain. With json_mode, a reply that is not a JSON object (or lacks
+        required_keys) counts as a failure and the next model is tried; if no model returns valid JSON,
+        the first non-empty reply is returned as a best effort."""
         if not self.configured:
-            raise AIUnavailable("OPENROUTER_API_KEY is not set")
+            raise AIUnavailable("No AI key is configured (OPENROUTER_API_KEY is not set), so this is a rule-based answer.")
 
         models = await catalog.chain(vision=vision, preferred=model)
         json_capable = {m.id for m in catalog.cached_models() if m.json_mode}
         attempts: List[Dict[str, Any]] = []
+        best_effort: Optional[AIResult] = None
         started_all = time.perf_counter()
 
         async with httpx.AsyncClient(timeout=httpx.Timeout(settings.AI_TIMEOUT_SECONDS, connect=10)) as client:
@@ -115,17 +134,27 @@ class OpenRouterClient:
                 if not text:
                     attempts.append({"model": model_id, "status": 200, "ms": ms, "error": "empty response"})
                     continue
-                attempts.append({"model": model_id, "status": 200, "ms": ms})
-                return AIResult(
+                result = AIResult(
                     text=text,
                     model=data.get("model") or model_id,
                     latency_ms=round((time.perf_counter() - started_all) * 1000, 1),
                     usage=data.get("usage") or {},
                     attempts=attempts,
                 )
+                if json_mode:
+                    parsed = extract_json(text)
+                    if not isinstance(parsed, dict) or any(not parsed.get(k) for k in required_keys):
+                        attempts.append({"model": model_id, "status": 200, "ms": ms, "error": "reply was not the requested JSON"})
+                        best_effort = best_effort or result
+                        continue
+                attempts.append({"model": model_id, "status": 200, "ms": ms})
+                return result
 
-        summary = "; ".join(f"{a['model']}: {a.get('status', '')} {a.get('error', '')}".strip() for a in attempts)
-        raise AIUnavailable(f"All free models failed or are rate-limited. {summary}", attempts)
+        if best_effort is not None:
+            best_effort.latency_ms = round((time.perf_counter() - started_all) * 1000, 1)
+            return best_effort
+
+        raise AIUnavailable(_failure_message(attempts), attempts)
 
 
 def _error_text(response: httpx.Response) -> str:

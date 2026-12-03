@@ -31,7 +31,7 @@ def test_chat_with_knowledge(client, fake_ai):
 
 def test_chat_without_ai_explains(client):
     data = client.post("/api/v1/chat/", json={"messages": [{"role": "user", "content": "hello"}]}).json()
-    assert data["mode"] == "rules" and "OpenRouter" in data["message"]["content"]
+    assert data["mode"] == "rules" and "OPENROUTER_API_KEY" in data["message"]["content"]
 
 
 def test_history_dag(client):

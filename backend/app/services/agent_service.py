@@ -31,7 +31,7 @@ Tools:
 Reply with ONLY one JSON object per turn, either
 {{"thought": "why the next step", "action": "<tool name>", "input": {{...}}}}
 or, when you can answer,
-{{"thought": "why you are done", "final_answer": "complete answer in markdown"}}
+{{"thought": "why you are done", "final_answer": "complete answer in markdown (no LaTeX: write math as plain text, e.g. (210 / 120)^(1/4) - 1)"}}
 
 Rules: use a tool when it can improve the answer; never invent tool results; at most {max_steps} tool calls; cite knowledge passages by their source name."""
 
@@ -135,7 +135,7 @@ class AgentRun:
             if time.monotonic() > deadline:
                 break
             t0 = time.perf_counter()
-            result = await ai_client.complete(messages, model=self.model, json_mode=True, max_tokens=900, temperature=0.2, deadline=deadline)
+            result = await ai_client.complete(messages, model=self.model, json_mode=True, max_tokens=1500, temperature=0.2, deadline=deadline)
             self.models_used.append(result.model)
             decision = extract_json(result.text)
             think_ms = round((time.perf_counter() - t0) * 1000)
@@ -188,7 +188,7 @@ class AgentRun:
         t0 = time.perf_counter()
         observation = await self._search({"query": self.task})
         self._record(tool="search_knowledge", thought="AI unavailable: retrieving evidence directly.", input=json.dumps({"query": self.task}), output=observation[:1200], ms=max(1, round((time.perf_counter() - t0) * 1000)), model="rules")
-        final = f"_AI is unavailable ({reason})._ The most relevant knowledge-base passage:\n\n{observation.split(chr(10) + chr(10))[0]}"
+        final = f"> {reason}\n\nThe most relevant knowledge-base passage:\n\n{observation.split(chr(10) + chr(10))[0]}"
         self._record(tool="final_answer", thought="Summarized the top passage.", input="", output=final[:300], ms=1, model="rules")
         return self._response(final, "rules", time.monotonic() - started)
 

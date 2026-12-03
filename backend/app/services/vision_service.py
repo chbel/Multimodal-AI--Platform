@@ -58,7 +58,8 @@ async def caption(prepared: PreparedImage, *, max_words: int = 30, model: Option
             vision=True,
             model=model,
             json_mode=True,
-            max_tokens=1100,
+            required_keys=("caption",),
+            max_tokens=2500,
             temperature=0.2,
         )
         parsed = extract_json(result.text) or {}
@@ -142,7 +143,7 @@ async def answer(
 
     warnings: List[str] = []
     try:
-        result = await ai_client.complete(messages, vision=True, model=model, json_mode=True, max_tokens=900, temperature=0.2)
+        result = await ai_client.complete(messages, vision=True, model=model, json_mode=True, required_keys=("answer",), max_tokens=1800, temperature=0.2)
         parsed = extract_json(result.text) or {"answer": result.text.strip(), "reasoning": [], "evidence": [], "confidence": 0.6}
         mode, model_used, attempts = "ai", result.model, result.attempts
     except AIUnavailable as exc:

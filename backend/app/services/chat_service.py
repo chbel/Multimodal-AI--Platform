@@ -9,7 +9,7 @@ from app.knowledge import Document, knowledge_base
 
 SYSTEM = (
     "You are VisionQuest Assistant, a helpful, precise multimodal AI assistant. "
-    "Use markdown for structure when it helps. If knowledge-base context is provided, prefer it and cite sources as [n]. "
+    "Use markdown for structure when it helps (no LaTeX; write math as plain text). If knowledge-base context is provided, prefer it and cite sources as [n]. "
     "If you are not sure, say so."
 )
 
@@ -46,9 +46,9 @@ async def reply(
     except AIUnavailable as exc:
         mode, model_used, attempts, usage = "rules", "rules:fallback", exc.attempts, {}
         if sources:
-            content = f"_AI is unavailable, so here is the most relevant passage from **{sources[0]['source']}**:_\n\n{sources[0]['chunk']}"
+            content = f"> {exc}\n\nThe most relevant passage, from **{sources[0]['source']}**:\n\n{sources[0]['chunk']}"
         else:
-            content = f"_AI is unavailable right now ({exc}). Add an OpenRouter API key to get real answers._"
+            content = f"> {exc}"
 
     return {
         "message": {"role": "assistant", "content": content},

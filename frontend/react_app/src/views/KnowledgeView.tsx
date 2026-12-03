@@ -9,10 +9,10 @@ const TEXT_TYPES = '.txt,.md,.markdown,.csv,.json,.log,.html,.xml,.yaml,.yml'
 
 function highlight(text: string, terms: string[]): ReactNode {
   if (!terms.length) return text
-  const pattern = new RegExp(`\\b(${terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\w*`, 'gi')
+  const pattern = new RegExp(`\\b((?:${terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\w*)`, 'gi')
   const parts = text.split(pattern)
   return parts.map((part, i) =>
-    terms.some((t) => part.toLowerCase().startsWith(t)) ? (
+    i % 2 === 1 ? (
       <mark key={i} className="rounded bg-brand-500/30 px-0.5 text-white">
         {part}
       </mark>

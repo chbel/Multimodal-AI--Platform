@@ -52,8 +52,8 @@ class Settings(BaseSettings):
         return value
 
     model_config = {
-        # backend/.env (preferred) or .env in the current working directory
-        "env_file": (str(Path(__file__).resolve().parents[2] / ".env"), ".env"),
+        # .env in the project root or in backend/ (later files override earlier ones)
+        "env_file": (str(Path(__file__).resolve().parents[3] / ".env"), str(Path(__file__).resolve().parents[2] / ".env")),
         "env_file_encoding": "utf-8",
         "extra": "ignore",
     }

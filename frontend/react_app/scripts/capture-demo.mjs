@@ -20,7 +20,7 @@ await fs.rm(videoDir, { recursive: true, force: true })
 await fs.mkdir(screenshotDir, { recursive: true })
 await fs.mkdir(videoDir, { recursive: true })
 
-const backend = spawn(python, ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', '8000'], { cwd: path.join(root, 'backend'), stdio: 'ignore', shell: isWin })
+const backend = spawn(python, ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', '8000'], { cwd: path.join(root, 'backend'), stdio: 'ignore' })
 const frontend = spawn('npm', ['run', 'dev', '--', '--host', '127.0.0.1', '--port', '4177'], { cwd: appDir, stdio: 'ignore', shell: isWin })
 
 async function waitFor(url, timeoutMs = 40000) {

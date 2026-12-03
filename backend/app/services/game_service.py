@@ -132,7 +132,7 @@ async def _turn(state: Dict[str, Any], action: Optional[str], model: Optional[st
     try:
         result = await ai_client.complete(
             [{"role": "system", "content": GM_RULES}, {"role": "user", "content": prompt}],
-            model=model, json_mode=True, max_tokens=900, temperature=0.85,
+            model=model, json_mode=True, required_keys=("narrative",), max_tokens=1500, temperature=0.85,
         )
         data = extract_json(result.text) or {"narrative": result.text.strip(), "choices": [], "delta": {}}
         if not data.get("choices"):
