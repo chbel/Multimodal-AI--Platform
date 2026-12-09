@@ -38,3 +38,14 @@ def test_safe_eval():
     assert safe_eval("sqrt(16) + 2^3") == 12
     with pytest.raises(ValueError):
         safe_eval("__import__('os').system('x')")
+
+
+def test_safe_eval_refuses_huge_numbers_quickly():
+    import time
+
+    started = time.perf_counter()
+    for expression in ("((10**100)**100)**100", "9**9**9**9", "1" * 600):
+        with pytest.raises(ValueError):
+            safe_eval(expression)
+    assert time.perf_counter() - started < 0.5
+    assert safe_eval("(210 / 120) ** 0.25") == pytest.approx(1.1501, abs=1e-4)

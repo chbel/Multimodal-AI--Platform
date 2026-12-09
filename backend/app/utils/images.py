@@ -10,6 +10,8 @@ from fastapi import HTTPException, UploadFile
 from PIL import Image, ImageOps, ImageStat, UnidentifiedImageError
 
 MAX_UPLOAD_BYTES = 8 * 1024 * 1024
+MAX_PIXELS = 40_000_000  # ~ 8000 x 5000; a small file can still decode to gigabytes
+Image.MAX_IMAGE_PIXELS = MAX_PIXELS
 MODEL_MAX_SIDE = 1280
 
 
@@ -42,11 +44,15 @@ async def prepare_upload(file: UploadFile) -> PreparedImage:
         raise HTTPException(status_code=413, detail="Image is larger than 8 MB")
     try:
         probe = Image.open(io.BytesIO(raw))
+        if probe.width * probe.height > MAX_PIXELS:
+            raise HTTPException(status_code=413, detail=f"Image is {probe.width} x {probe.height} px; the limit is 40 megapixels")
         probe.verify()
         image = Image.open(io.BytesIO(raw))
         fmt = (image.format or "unknown").upper()
         image = ImageOps.exif_transpose(image)
         image.load()
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning):
+        raise HTTPException(status_code=413, detail="Image has too many pixels; the limit is 40 megapixels")
     except (UnidentifiedImageError, OSError, ValueError):
         raise HTTPException(status_code=400, detail="Invalid image file")
     width, height = image.size

@@ -48,11 +48,10 @@ def safe_eval(expression: str) -> float:
     def walk(node: ast.AST) -> Any:
         if isinstance(node, ast.Expression):
             return walk(node.body)
-        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
-            return node.value
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
+            # Work in floats: ((10**100)**100)**100 then overflows immediately instead of building a huge integer.
+            return float(node.value)
         if isinstance(node, ast.BinOp) and type(node.op) in _OPS:
-            if isinstance(node.op, ast.Pow) and abs(walk(node.right)) > 100:
-                raise ValueError("exponent too large")
             return _OPS[type(node.op)](walk(node.left), walk(node.right))
         if isinstance(node, ast.UnaryOp) and type(node.op) in _OPS:
             return _OPS[type(node.op)](walk(node.operand))
@@ -62,7 +61,13 @@ def safe_eval(expression: str) -> float:
             return _FUNCS[node.func.id](*[walk(arg) for arg in node.args])
         raise ValueError(f"unsupported expression element: {ast.dump(node)[:40]}")
 
-    return walk(ast.parse(expression.replace("^", "**"), mode="eval"))
+    if len(expression) > 500:
+        raise ValueError("expression is too long")
+    try:
+        result = walk(ast.parse(expression.replace("^", "**"), mode="eval"))
+    except OverflowError:
+        raise ValueError("the result is too large") from None
+    return int(result) if isinstance(result, float) and result.is_integer() and abs(result) < 1e15 else result
 
 
 class AgentRun:
