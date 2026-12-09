@@ -47,16 +47,16 @@ try {
     await page.waitForTimeout(400)
   }
   const open = async (label) => {
-    await page.getByRole('navigation').getByRole('button', { name: label }).click()
+    await page.getByRole('navigation').getByRole('button', { name: new RegExp(`^${label}`) }).click()
     await page.waitForTimeout(500)
   }
   const shot = (file) => page.screenshot({ path: path.join(screenshotDir, file), fullPage: true })
 
   await page.goto('http://127.0.0.1:4177/', { waitUntil: 'networkidle' })
   await page.getByRole('button', { name: 'Warning sign' }).click()
-  await page.getByText('Analysis').first().waitFor({ timeout: 180000 })
+  await page.getByRole('heading', { name: 'Analysis' }).waitFor({ timeout: 180000 })
   await idle()
-  await page.getByPlaceholder('Ask a question about the image…').fill('What is the maximum humidity allowed, and where?')
+  await page.getByPlaceholder('Ask about the image').fill('What is the maximum humidity allowed, and where?')
   await page.getByRole('button', { name: 'Ask', exact: true }).click()
   await idle()
   await shot('01-vision-studio.png')
@@ -67,7 +67,7 @@ try {
   await idle()
   await shot('02-chat.png')
 
-  await open('Knowledge Base')
+  await open('Knowledge')
   await page.getByPlaceholder('Title (optional)').fill('Archive handling rules')
   await page.getByPlaceholder(/Paste notes/).fill('Room B-12 holds paper artifacts. Humidity must stay below 45% RH. Handlers must log every humidity check and wear cotton gloves.')
   await page.getByRole('button', { name: 'Add note' }).click()
@@ -93,9 +93,9 @@ try {
   await idle()
   await shot('06-adventure.png')
 
-  await open('API Inspector')
+  await open('Requests')
   await shot('07-api-inspector.png')
-  await open('System')
+  await open('Settings')
   await page.waitForTimeout(1500)
   await shot('08-system.png')
 

@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { BookmarkPlus, CheckCircle2, Circle, Loader2, Play, XCircle } from 'lucide-react'
 import { useState } from 'react'
 import { ImageDrop } from '../components/ImageDrop'
-import { Badge, Button, Card, Input, Markdown, ModeBadge } from '../components/ui'
+import { Button, Card, Input, Markdown, ModeBadge, formatMs } from '../components/ui'
 import { api, type AgentResponse, type CaptionResponse, type RagAnswer, type VqaResponse } from '../lib/api'
 import { errorMessage, useApp } from '../lib/context'
 import { toDataUrl } from '../lib/image'
@@ -88,14 +88,14 @@ export function PipelineView() {
   }
 
   const icon = (s: Status) =>
-    s === 'running' ? <Loader2 size={18} className="animate-spin text-brand-300" /> : s === 'done' ? <CheckCircle2 size={18} className="text-emerald-400" /> : s === 'error' ? <XCircle size={18} className="text-red-400" /> : <Circle size={18} className="text-gray-600" />
+    s === 'running' ? <Loader2 size={18} className="animate-spin text-ink" /> : s === 'done' ? <CheckCircle2 size={18} className="text-ok" /> : s === 'error' ? <XCircle size={18} className="text-bad" /> : <Circle size={18} className="text-rule-strong" />
 
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
       <div className="space-y-5">
-        <Card title="Input" subtitle="One image + one goal → four chained AI steps.">
+        <Card title="Input" subtitle="Each step passes its findings to the next one.">
           <ImageDrop image={image} onImage={setImage} onError={(m) => notify('error', m)} compact />
-          <label className="mt-4 block text-sm text-gray-300">
+          <label className="mt-4 block text-sm text-ink-soft">
             Goal
             <Input className="mt-1" value={goal} onChange={(e) => setGoal(e.target.value)} />
           </label>
@@ -106,13 +106,13 @@ export function PipelineView() {
         <Card title="Progress">
           <ol className="space-y-3">
             {STEPS.map((s) => (
-              <li key={s.id} className={clsx('flex items-start gap-3 rounded-lg border p-3', status[s.id] === 'running' ? 'border-brand-600 bg-brand-900/20' : 'border-gray-800')}>
+              <li key={s.id} className={clsx('flex items-start gap-3 rounded-control border p-3', status[s.id] === 'running' ? 'border-ink bg-inset' : 'border-rule')}>
                 {icon(status[s.id])}
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-gray-100">{s.title}</p>
-                  <p className="text-xs text-gray-400">{errors[s.id] ?? s.detail}</p>
+                  <p className="text-sm font-medium text-ink">{s.title}</p>
+                  <p className="text-xs text-pencil">{errors[s.id] ?? s.detail}</p>
                 </div>
-                {timing[s.id] !== undefined && <Badge>{(timing[s.id]! / 1000).toFixed(1)}s</Badge>}
+                {timing[s.id] !== undefined && <span className="text-xs tabular-nums text-pencil">{formatMs(timing[s.id]!)}</span>}
               </li>
             ))}
           </ol>
@@ -126,29 +126,25 @@ export function PipelineView() {
           </Card>
         )}
         {results.caption && (
-          <Card title="1 · Vision analysis" actions={<ModeBadge mode={results.caption.mode} model={results.caption.model_used} ms={results.caption.processing_time_ms} />}>
-            <p className="font-medium text-white">{results.caption.caption}</p>
-            <p className="mt-1 text-sm text-gray-300">{results.caption.description}</p>
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {results.caption.objects.map((o) => (
-                <Badge key={o}>{o}</Badge>
-              ))}
-            </div>
+          <Card title="1. Vision analysis" actions={<ModeBadge mode={results.caption.mode} model={results.caption.model_used} ms={results.caption.processing_time_ms} />}>
+            <p className="font-medium text-ink">{results.caption.caption}</p>
+            <p className="mt-1 text-sm text-ink-soft">{results.caption.description}</p>
+            {results.caption.objects.length > 0 && <p className="mt-3 text-sm text-pencil">Seen: {results.caption.objects.join(', ')}</p>}
           </Card>
         )}
         {results.vqa && (
-          <Card title="2 · Visual answer" actions={<ModeBadge mode={results.vqa.mode} model={results.vqa.model_used} ms={results.vqa.latency_ms} />}>
+          <Card title="2. Visual answer" actions={<ModeBadge mode={results.vqa.mode} model={results.vqa.model_used} ms={results.vqa.latency_ms} />}>
             <Markdown>{results.vqa.answer}</Markdown>
           </Card>
         )}
         {results.rag && (
-          <Card title="3 · Knowledge" subtitle={`${results.rag.sources.length} passages retrieved`} actions={results.rag.model_used && <ModeBadge mode={results.rag.mode} model={results.rag.model_used} ms={results.rag.latency_ms} />}>
+          <Card title="3. Knowledge" subtitle={`${results.rag.sources.length} passages retrieved`} actions={results.rag.model_used && <ModeBadge mode={results.rag.mode} model={results.rag.model_used} ms={results.rag.latency_ms} />}>
             <Markdown>{results.rag.answer}</Markdown>
             {results.rag.sources.length > 0 && (
-              <ol className="mt-3 space-y-1 text-xs text-gray-400">
+              <ol className="mt-3 space-y-1 text-xs text-pencil">
                 {results.rag.sources.map((s, i) => (
                   <li key={`${s.doc_id}-${s.chunk_index}`}>
-                    [{i + 1}] {s.source} · {Math.round(s.score * 100)}%
+                    [{i + 1}] {s.source}, {Math.round(s.score * 100)}% match
                   </li>
                 ))}
               </ol>
@@ -157,7 +153,7 @@ export function PipelineView() {
         )}
         {!running && !results.caption && (
           <Card>
-            <p className="text-sm text-gray-400">Add an image (or pick a sample), set a goal and run the pipeline. Each step's real output appears here as it finishes.</p>
+            <p className="text-sm text-pencil">Add an image (or pick a sample), set a goal and run the pipeline. Each step's real output appears here as it finishes.</p>
           </Card>
         )}
       </div>

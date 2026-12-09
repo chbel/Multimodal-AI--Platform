@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { ExternalLink, FileJson, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Badge, Button, Card, EmptyState, Input } from '../components/ui'
+import { Button, Card, EmptyState, Input, formatMs } from '../components/ui'
 import type { ApiCall } from '../lib/api'
 
 export function InspectorView({ calls, onClear }: { calls: ApiCall[]; onClear: () => void }) {
@@ -30,7 +30,7 @@ export function InspectorView({ calls, onClear }: { calls: ApiCall[]; onClear: (
         subtitle="Measured in your browser for this session."
         actions={
           <>
-            <a href="/api/v1/docs" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-brand-300 hover:text-brand-200">
+            <a href="/api/v1/docs" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-ink underline decoration-marker decoration-[1.5px] underline-offset-2 hover:text-ink">
               Swagger docs <ExternalLink size={13} />
             </a>
             <Button size="sm" variant="ghost" icon={<Trash2 size={14} />} onClick={onClear} disabled={!calls.length}>
@@ -44,7 +44,7 @@ export function InspectorView({ calls, onClear }: { calls: ApiCall[]; onClear: (
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="text-xs uppercase text-gray-500">
+              <thead className="text-sm text-pencil">
                 <tr>
                   <th className="py-2 pr-4">Endpoint</th>
                   <th className="py-2 pr-4">Calls</th>
@@ -54,11 +54,11 @@ export function InspectorView({ calls, onClear }: { calls: ApiCall[]; onClear: (
               </thead>
               <tbody>
                 {stats.map(([key, g]) => (
-                  <tr key={key} className="border-t border-gray-800">
-                    <td className="py-2 pr-4 font-mono text-xs text-gray-200">{key}</td>
+                  <tr key={key} className="border-t border-rule">
+                    <td className="py-2 pr-4 text-xs text-ink">{key}</td>
                     <td className="py-2 pr-4">{g.count}</td>
                     <td className="py-2 pr-4">{(g.total / g.count / 1000).toFixed(2)}s</td>
-                    <td className={clsx('py-2', g.errors ? 'text-red-300' : 'text-gray-500')}>{g.errors}</td>
+                    <td className={clsx('py-2', g.errors ? 'text-bad' : 'text-pencil')}>{g.errors}</td>
                   </tr>
                 ))}
               </tbody>
@@ -76,12 +76,12 @@ export function InspectorView({ calls, onClear }: { calls: ApiCall[]; onClear: (
                 <li key={c.id}>
                   <button
                     onClick={() => setSelectedId(c.id)}
-                    className={clsx('grid w-full grid-cols-[52px_1fr_auto_auto] items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm', c.id === selected?.id ? 'border-brand-600 bg-brand-900/20' : 'border-gray-800 hover:border-gray-600')}
+                    className={clsx('grid w-full grid-cols-[52px_1fr_auto_auto] items-center gap-2 rounded-control border px-3 py-2 text-left text-sm', c.id === selected?.id ? 'border-ink bg-inset' : 'border-rule hover:border-rule-strong')}
                   >
-                    <span className={clsx('text-xs font-bold', c.method === 'GET' ? 'text-emerald-400' : c.method === 'DELETE' ? 'text-red-400' : 'text-amber-400')}>{c.method}</span>
-                    <code className="truncate text-xs text-gray-200">{c.path.split('?')[0]}</code>
-                    <Badge tone={typeof c.status === 'number' && c.status < 400 ? 'green' : 'red'}>{c.status}</Badge>
-                    <span className="text-xs text-gray-500">{c.ms >= 1000 ? `${(c.ms / 1000).toFixed(1)}s` : `${c.ms}ms`}</span>
+                    <span className={clsx('text-xs font-semibold', c.method === 'DELETE' ? 'text-bad' : 'text-ink-soft')}>{c.method}</span>
+                    <code className="truncate text-xs text-ink">{c.path.split('?')[0]}</code>
+                    <span className={clsx('text-xs tabular-nums', typeof c.status === 'number' && c.status < 400 ? 'text-pencil' : 'font-semibold text-bad')}>{c.status}</span>
+                    <span className="w-14 text-right text-xs tabular-nums text-pencil">{formatMs(c.ms)}</span>
                   </button>
                 </li>
               ))}
@@ -91,12 +91,12 @@ export function InspectorView({ calls, onClear }: { calls: ApiCall[]; onClear: (
             {selected && (
               <div className="space-y-4">
                 <div>
-                  <p className="mb-1 text-xs uppercase tracking-wide text-gray-500">Request</p>
-                  <pre className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-gray-950 p-3 font-mono text-xs text-amber-100">{JSON.stringify(selected.request ?? null, null, 2)}</pre>
+                  <p className="mb-1 text-sm text-pencil">Request</p>
+                  <pre className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-control bg-inset p-3 text-xs text-ink-soft">{JSON.stringify(selected.request ?? null, null, 2)}</pre>
                 </div>
                 <div>
-                  <p className="mb-1 text-xs uppercase tracking-wide text-gray-500">Response</p>
-                  <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-gray-950 p-3 font-mono text-xs text-gray-200">{JSON.stringify(selected.response, null, 2)}</pre>
+                  <p className="mb-1 text-sm text-pencil">Response</p>
+                  <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap break-words rounded-control bg-inset p-3 text-xs text-ink">{JSON.stringify(selected.response, null, 2)}</pre>
                 </div>
               </div>
             )}

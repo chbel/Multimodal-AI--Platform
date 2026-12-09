@@ -85,13 +85,13 @@ export function ChatView() {
         <ul className="max-h-[520px] space-y-1 overflow-y-auto">
           {sorted.map((s) => (
             <li key={s.id} className="group flex items-center gap-1">
-              <button onClick={() => setActiveId(s.id)} className={clsx('min-w-0 flex-1 truncate rounded-lg px-3 py-2 text-left text-sm', s.id === session.id ? 'bg-brand-900/50 text-white' : 'text-gray-300 hover:bg-gray-800')}>
+              <button onClick={() => setActiveId(s.id)} className={clsx('min-w-0 flex-1 truncate rounded-control px-3 py-2 text-left text-sm', s.id === session.id ? 'bg-inset text-ink' : 'text-ink-soft hover:bg-inset')}>
                 {s.title}
-                <span className="block text-xs text-gray-500">{s.messages.length} messages</span>
+                <span className="block text-xs text-pencil">{s.messages.length} messages</span>
               </button>
               <button
                 aria-label="Delete conversation"
-                className="rounded p-1 text-gray-500 opacity-0 hover:text-red-300 group-hover:opacity-100"
+                className="rounded p-1 text-pencil opacity-0 hover:text-bad group-hover:opacity-100"
                 onClick={() => {
                   const rest = sessions.filter((x) => x.id !== s.id)
                   const next = rest.length ? rest : [newSession()]
@@ -111,14 +111,14 @@ export function ChatView() {
         title={session.title}
         actions={
           <>
-            <select value={session.persona} onChange={(e) => update(session.id, (s) => ({ ...s, persona: e.target.value }))} className="rounded-lg border border-gray-700 bg-gray-950 px-2 py-1.5 text-sm text-gray-200">
+            <select value={session.persona} onChange={(e) => update(session.id, (s) => ({ ...s, persona: e.target.value }))} className="rounded-control border border-rule-strong bg-sheet px-2 py-1.5 text-sm text-ink">
               {Object.entries(PERSONAS).map(([key, p]) => (
                 <option key={key} value={key}>
                   {p.label}
                 </option>
               ))}
             </select>
-            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-gray-700 px-2 py-1.5 text-sm text-gray-200" title="Retrieve passages from the knowledge base and cite them">
+            <label className="flex cursor-pointer items-center gap-2 rounded-control border border-rule-strong px-2 py-1.5 text-sm text-ink" title="Retrieve passages from the knowledge base and cite them">
               <input type="checkbox" checked={session.useKnowledge} onChange={(e) => update(session.id, (s) => ({ ...s, useKnowledge: e.target.checked }))} />
               <BookOpen size={14} /> Use knowledge
             </label>
@@ -133,32 +133,32 @@ export function ChatView() {
           )}
           {session.messages.map((m) =>
             m.role === 'user' ? (
-              <div key={m.id} className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-brand-600 px-4 py-2 text-sm text-white">
+              <div key={m.id} className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-panel bg-inset px-3.5 py-2 text-sm font-medium text-ink ring-1 ring-inset ring-rule">
                 {m.content}
               </div>
             ) : (
-              <div key={m.id} className={clsx('max-w-[95%] rounded-2xl rounded-bl-sm border px-4 py-3', m.error ? 'border-red-900 bg-red-950/40 text-red-200' : 'border-gray-800 bg-gray-950/60')}>
+              <div key={m.id} className={clsx('max-w-[95%]', m.error && 'border-l-2 border-bad pl-3 text-bad')}>
                 {m.error ? <p className="text-sm">{m.content}</p> : <Markdown>{m.content}</Markdown>}
                 {!m.error && (
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
                     {m.mode && <ModeBadge mode={m.mode} model={m.model} ms={m.ms} />}
-                    <button className="rounded p-1 text-gray-500 hover:text-gray-200" aria-label="Copy" onClick={() => navigator.clipboard.writeText(m.content).then(() => notify('success', 'Copied'))}>
+                    <button className="rounded p-1 text-pencil hover:text-ink" aria-label="Copy" onClick={() => navigator.clipboard.writeText(m.content).then(() => notify('success', 'Copied'))}>
                       <Copy size={13} />
                     </button>
                   </div>
                 )}
                 {m.sources && m.sources.length > 0 && (
-                  <details className="mt-2 text-xs text-gray-400">
-                    <summary className="cursor-pointer select-none hover:text-gray-200">{m.sources.length} sources</summary>
+                  <details className="mt-2 text-xs text-pencil">
+                    <summary className="cursor-pointer select-none hover:text-ink">{m.sources.length} sources</summary>
                     <ol className="mt-2 space-y-2">
                       {m.sources.map((s, i) => (
-                        <li key={`${s.doc_id}-${s.chunk_index}`} className="rounded border border-gray-800 p-2">
+                        <li key={`${s.doc_id}-${s.chunk_index}`} className="rounded border border-rule p-2">
                           <div className="mb-1 flex items-center gap-2">
                             <Badge tone="blue">[{i + 1}]</Badge>
-                            <span className="truncate font-medium text-gray-200">{s.source}</span>
-                            <span className="ml-auto font-mono">{Math.round(s.score * 100)}%</span>
+                            <span className="truncate font-medium text-ink">{s.source}</span>
+                            <span className="ml-auto">{Math.round(s.score * 100)}%</span>
                           </div>
-                          <p className="line-clamp-3 text-gray-400">{s.chunk}</p>
+                          <p className="line-clamp-3 text-pencil">{s.chunk}</p>
                         </li>
                       ))}
                     </ol>
@@ -168,14 +168,14 @@ export function ChatView() {
             ),
           )}
           {sending && (
-            <div className="w-fit rounded-2xl border border-gray-800 bg-gray-950/60 px-4 py-3">
+            <div className="w-fit">
               <Spinner label="Thinking…" />
             </div>
           )}
           <div ref={end} />
         </div>
         <form
-          className="mt-4 flex items-end gap-2 border-t border-gray-800 pt-4"
+          className="mt-4 flex items-end gap-2 border-t border-rule pt-4"
           onSubmit={(e) => {
             e.preventDefault()
             void send()

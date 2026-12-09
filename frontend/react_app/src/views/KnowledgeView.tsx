@@ -1,4 +1,4 @@
-import { BookOpen, FileText, FileUp, ImagePlus, Library, Plus, Search, Trash2 } from 'lucide-react'
+import { BookOpen, FileText, FileUp, ImagePlus, Plus, Search, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Badge, Button, Card, EmptyState, Input, Markdown, ModeBadge, Spinner, Textarea } from '../components/ui'
 import { api, type RagAnswer, type SearchResult } from '../lib/api'
@@ -13,7 +13,7 @@ function highlight(text: string, terms: string[]): ReactNode {
   const parts = text.split(pattern)
   return parts.map((part, i) =>
     i % 2 === 1 ? (
-      <mark key={i} className="rounded bg-brand-500/30 px-0.5 text-white">
+      <mark key={i} className="rounded bg-marker-soft px-0.5 text-ink">
         {part}
       </mark>
     ) : (
@@ -129,26 +129,26 @@ export function KnowledgeView() {
           </div>
         </Card>
 
-        <Card title="Library" subtitle={`${library.length} of your documents · ${builtin.length} built-in`}>
+        <Card title="Library" subtitle={`${library.length} added by you, ${builtin.length} built in`}>
           <ul className="max-h-[420px] space-y-2 overflow-y-auto">
             {library.map((doc) => (
-              <li key={doc.id} className="group flex items-start gap-3 rounded-lg border border-gray-800 bg-gray-950/50 p-3">
-                <FileText size={16} className="mt-0.5 shrink-0 text-brand-300" />
+              <li key={doc.id} className="group flex items-start gap-3 rounded-control border border-rule bg-inset p-3">
+                <FileText size={16} className="mt-0.5 shrink-0 text-pencil" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-gray-100">{doc.title}</p>
-                  <p className="line-clamp-2 text-xs text-gray-400">{doc.text}</p>
-                  <p className="mt-1 text-xs text-gray-500">{doc.text.length.toLocaleString()} chars · {new Date(doc.createdAt).toLocaleDateString()}</p>
+                  <p className="truncate text-sm font-medium text-ink">{doc.title}</p>
+                  <p className="line-clamp-2 text-xs text-pencil">{doc.text}</p>
+                  <p className="mt-1 text-xs text-pencil">{doc.text.length.toLocaleString()} characters, added {new Date(doc.createdAt).toLocaleDateString()}</p>
                 </div>
-                <button aria-label={`Delete ${doc.title}`} className="text-gray-500 hover:text-red-300" onClick={() => removeDoc(doc.id)}>
+                <button aria-label={`Delete ${doc.title}`} className="text-pencil hover:text-bad" onClick={() => removeDoc(doc.id)}>
                   <Trash2 size={15} />
                 </button>
               </li>
             ))}
             {builtin.map((doc) => (
-              <li key={doc.id} className="flex items-center gap-3 rounded-lg border border-gray-800/60 p-3 text-sm text-gray-400">
-                <Library size={16} className="shrink-0" />
+              <li key={doc.id} className="flex items-center gap-3 rounded-control border border-rule p-3 text-sm text-pencil">
+                <FileText size={16} className="shrink-0 text-pencil" />
                 <span className="flex-1 truncate">{doc.title}</span>
-                <Badge>built-in · {doc.chunks} chunks</Badge>
+                <span className="text-xs text-pencil">Built in, {doc.chunks} passages</span>
               </li>
             ))}
             {!library.length && !builtin.length && <EmptyState icon={<BookOpen size={28} />} title="No documents yet" />}
@@ -157,7 +157,7 @@ export function KnowledgeView() {
       </div>
 
       <div className="space-y-5">
-        <Card title="Ask the knowledge base" subtitle="Retrieves the best passages with BM25, then a model answers with citations.">
+        <Card title="Ask the knowledge base" subtitle="Finds the passages that match your question best, then answers with numbered sources.">
           <form
             className="flex flex-col gap-2 sm:flex-row"
             onSubmit={(e) => {
@@ -165,8 +165,8 @@ export function KnowledgeView() {
               void ask()
             }}
           >
-            <Input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="e.g. How do I deploy this project to Vercel?" />
-            <div className="flex gap-2">
+            <Input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="How do I deploy this project to Vercel?" />
+            <div className="flex shrink-0 gap-2 whitespace-nowrap">
               <Button type="submit" icon={<BookOpen size={15} />} loading={busy === 'answer'} disabled={!question.trim()}>
                 Answer
               </Button>
@@ -190,26 +190,28 @@ export function KnowledgeView() {
         )}
 
         {shown && (
-          <Card title={`Retrieved passages (${shown.length})`} subtitle="Ranked by BM25 relevance; score is relative to the best match.">
+          <Card title={`Retrieved passages (${shown.length})`} subtitle="Best match first. The percentage compares each passage with the top one.">
             {shown.length === 0 ? (
               <EmptyState icon={<Search size={28} />} title="Nothing matched">Try other words, or add a document that covers this topic.</EmptyState>
             ) : (
-              <ol className="space-y-3">
+              <ol className="space-y-5">
                 {shown.map((r, i) => (
-                  <li key={`${r.doc_id}-${r.chunk_index}`} className={`rounded-lg border p-3 ${answer?.cited.includes(i + 1) ? 'border-brand-600 bg-brand-900/20' : 'border-gray-800 bg-gray-950/50'}`}>
-                    <div className="mb-2 flex flex-wrap items-center gap-2">
-                      <Badge tone="blue">[{i + 1}]</Badge>
-                      <span className="min-w-0 truncate text-sm font-medium text-gray-100">{r.source}</span>
-                      <Badge tone={r.origin === 'user' ? 'violet' : 'gray'}>{r.origin}</Badge>
-                      {answer?.cited.includes(i + 1) && <Badge tone="green">cited</Badge>}
-                      <span className="ml-auto font-mono text-xs text-gray-400">
-                        {Math.round(r.score * 100)}% · bm25 {r.bm25}
+                  <li key={`${r.doc_id}-${r.chunk_index}`} className={`border-l-2 py-1 pl-4 ${answer?.cited.includes(i + 1) ? 'border-marker' : 'border-rule'}`}>
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                      <span className="text-sm font-semibold tabular-nums text-ink">[{i + 1}]</span>
+                      <span className="min-w-0 truncate text-sm font-medium text-ink">{r.source}</span>
+                      <span className="text-xs text-pencil">
+                        {r.origin === 'user' ? 'Your document' : 'Built in'}
+                        {answer?.cited.includes(i + 1) ? ', cited in the answer' : ''}
                       </span>
+                      <span className="ml-auto text-xs tabular-nums text-pencil">{Math.round(r.score * 100)}% match</span>
                     </div>
-                    <div className="h-1 rounded-full bg-gray-800">
-                      <div className="h-full rounded-full bg-brand-500" style={{ width: `${r.score * 100}%` }} />
-                    </div>
-                    <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-gray-300">{highlight(r.chunk, r.matched_terms)}</p>
+                    <details className="group mt-1.5">
+                      <summary className="cursor-pointer list-none text-sm leading-relaxed text-ink-soft">
+                        <span className="line-clamp-3 group-open:line-clamp-none whitespace-pre-wrap">{highlight(r.chunk, r.matched_terms)}</span>
+                        <span className="mt-1 inline-block text-xs text-pencil underline decoration-rule-strong underline-offset-2 group-open:hidden">Show the whole passage</span>
+                      </summary>
+                    </details>
                   </li>
                 ))}
               </ol>
