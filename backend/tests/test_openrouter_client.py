@@ -49,7 +49,9 @@ def _mock_two_models(monkeypatch, replies):
             ]})
         model = __import__("json").loads(request.content)["model"]
         seen.append(model)
-        return httpx.Response(200, json={"model": model, "choices": [{"message": {"content": replies[model]}}]})
+        reply = replies[model]
+        choice = reply if isinstance(reply, dict) else {"message": {"content": reply}}
+        return httpx.Response(200, json={"model": model, "choices": [choice]})
 
     real = httpx.AsyncClient
     monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
@@ -57,6 +59,28 @@ def _mock_two_models(monkeypatch, replies):
     monkeypatch.setattr(settings, "OPENROUTER_TEXT_MODELS", "a/one:free")
     monkeypatch.setattr(catalog, "_cache", catalog._Cache())
     return seen
+
+
+def test_reasoning_only_reply_is_not_an_answer(monkeypatch):
+    thinking = {"message": {"content": "", "reasoning": "Applying citation constraints to context passages."}, "finish_reason": "length"}
+    seen = _mock_two_models(monkeypatch, {"a/one:free": thinking, "b/two:free": "Keep humidity below 45% RH. [1]"})
+    result = _run(client_module.OpenRouterClient().complete([]))
+    assert result.text == "Keep humidity below 45% RH. [1]" and seen == ["a/one:free", "b/two:free"]
+    assert result.attempts[0]["error"] == "empty response"
+
+
+def test_cut_off_reply_moves_to_next_model(monkeypatch):
+    cut = {"message": {"content": "Cold water laps at your ankles, and"}, "finish_reason": "length"}
+    seen = _mock_two_models(monkeypatch, {"a/one:free": cut, "b/two:free": {"message": {"content": "A whole story."}, "finish_reason": "stop"}})
+    result = _run(client_module.OpenRouterClient().complete([]))
+    assert result.text == "A whole story." and seen == ["a/one:free", "b/two:free"]
+    assert result.attempts[0]["error"] == "reply was cut off"
+
+
+def test_cut_off_everywhere_returns_first_reply(monkeypatch):
+    cut = lambda text: {"message": {"content": text}, "finish_reason": "length"}  # noqa: E731
+    _mock_two_models(monkeypatch, {"a/one:free": cut("first part"), "b/two:free": cut("second part")})
+    assert _run(client_module.OpenRouterClient().complete([])).text == "first part"
 
 
 def test_invalid_json_moves_to_next_model(monkeypatch):

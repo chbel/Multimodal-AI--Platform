@@ -35,10 +35,9 @@ def _content_to_text(message: Dict[str, Any]) -> str:
     content = message.get("content")
     if isinstance(content, list):  # some providers return content parts
         content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
-    text = (content or "").strip()
-    if not text:  # reasoning models sometimes leave content empty and put everything in `reasoning`
-        text = (message.get("reasoning") or "").strip()
-    return text
+    # Never fall back to `reasoning`: a reasoning model that leaves `content` empty ran out of tokens
+    # while planning, and its notes ("Applying citation constraints...") are not an answer.
+    return (content or "").strip()
 
 
 def _failure_message(attempts: List[Dict[str, Any]]) -> str:
@@ -129,8 +128,8 @@ class OpenRouterClient:
                 if data.get("error"):
                     attempts.append({"model": model_id, "status": 200, "ms": ms, "error": str(data["error"].get("message", data["error"]))})
                     continue
-                choices = data.get("choices") or []
-                text = _content_to_text((choices[0] if choices else {}).get("message") or {})
+                choice = (data.get("choices") or [{}])[0] or {}
+                text = _content_to_text(choice.get("message") or {})
                 if not text:
                     attempts.append({"model": model_id, "status": 200, "ms": ms, "error": "empty response"})
                     continue
@@ -147,6 +146,11 @@ class OpenRouterClient:
                         attempts.append({"model": model_id, "status": 200, "ms": ms, "error": "reply was not the requested JSON"})
                         best_effort = best_effort or result
                         continue
+                if choice.get("finish_reason") == "length":
+                    # Cut off at max_tokens: keep it as a last resort, but let the next model give a whole answer.
+                    attempts.append({"model": model_id, "status": 200, "ms": ms, "error": "reply was cut off"})
+                    best_effort = best_effort or result
+                    continue
                 attempts.append({"model": model_id, "status": 200, "ms": ms})
                 return result
 
