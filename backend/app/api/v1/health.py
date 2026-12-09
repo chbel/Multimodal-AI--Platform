@@ -1,5 +1,4 @@
 import os
-import platform
 from datetime import datetime, timezone
 
 import psutil
@@ -44,7 +43,6 @@ async def health_check():
             "cpu_percent": psutil.cpu_percent(interval=0.05),
             "memory_percent": memory.percent,
             "memory_available_gb": round(memory.available / 1024**3, 2),
-            "python": platform.python_version(),
         },
     }
 
@@ -53,7 +51,7 @@ async def health_check():
 async def detailed_health_check():
     base = await health_check()
     base["configuration"] = {"env": settings.ENV, "timeout_s": settings.AI_TIMEOUT_SECONDS}
-    base["system"].update({"platform": platform.platform(), "cpu_count": psutil.cpu_count()})
+    base["system"]["cpu_count"] = psutil.cpu_count()
     return base
 
 

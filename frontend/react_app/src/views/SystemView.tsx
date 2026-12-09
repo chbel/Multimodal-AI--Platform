@@ -60,13 +60,12 @@ export function SystemView({ onRefreshHealth }: { onRefreshHealth: () => Promise
                 <Badge tone="green">{health.status}</Badge>
                 <Badge>v{health.version}</Badge>
                 <Badge tone="blue">{health.runtime}</Badge>
-                <Badge>Python {health.system.python}</Badge>
                 <Badge tone={aiReady ? 'green' : 'amber'}>{aiReady ? 'AI: OpenRouter' : 'AI: rules only'}</Badge>
               </div>
               <Meter label="CPU" value={Math.round(health.system.cpu_percent)} tone="bg-ink" />
               <Meter label="Memory" value={Math.round(health.system.memory_percent)} tone={health.system.memory_percent > 85 ? 'bg-warn' : 'bg-ok'} />
               <p className="text-pencil">
-                Knowledge index: {health.knowledge.documents} built-in docs, {health.knowledge.chunks} passages. Your library: {library.length} docs · checked {new Date(health.timestamp).toLocaleTimeString()}
+                Knowledge index: {health.knowledge.documents} built-in docs, {health.knowledge.chunks} passages. Your library: {library.length} docs. Checked at {new Date(health.timestamp).toLocaleTimeString()}.
               </p>
             </div>
           ) : (
