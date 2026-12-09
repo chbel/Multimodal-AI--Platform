@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Badge, Button, Card, EmptyState, Markdown, ModeBadge, Spinner, Textarea } from '../components/ui'
 import { api, type AgentResponse } from '../lib/api'
 import { errorMessage, useApp } from '../lib/context'
+import { toDataUrl } from '../lib/image'
 import { useStoredState } from '../lib/storage'
 
 const TOOL_ICONS: Record<string, typeof Bot> = {
@@ -41,7 +42,7 @@ export function AgentView() {
     setRunning(true)
     try {
       const withImage = attach && !!image
-      const result = await api.agent(task, library, withImage ? image!.dataUrl : undefined, models.text)
+      const result = await api.agent(task, library, withImage ? await toDataUrl(image!.blob) : undefined, models.text)
       if (result.notes_created.length) {
         addDocs(result.notes_created)
         notify('success', `The agent saved ${result.notes_created.length} note(s) to your knowledge base.`)

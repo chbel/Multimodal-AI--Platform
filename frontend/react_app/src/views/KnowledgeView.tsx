@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Badge, Button, Card, EmptyState, Input, Markdown, ModeBadge, Spinner, Textarea } from '../components/ui'
 import { api, type RagAnswer, type SearchResult } from '../lib/api'
 import { errorMessage, useApp } from '../lib/context'
-import { prepareImage } from '../lib/image'
+import { downscaleToJpeg } from '../lib/image'
 
 const TEXT_TYPES = '.txt,.md,.markdown,.csv,.json,.log,.html,.xml,.yaml,.yml'
 
@@ -67,7 +67,7 @@ export function KnowledgeView() {
     if (!file) return
     setBusy('image')
     try {
-      const img = await prepareImage(file)
+      const img = await downscaleToJpeg(file)
       const res = await api.imageToDoc(img.blob, img.name)
       addDocs([res.document])
       notify('success', `Described ${file.name} with the vision model and added it as a document.`)

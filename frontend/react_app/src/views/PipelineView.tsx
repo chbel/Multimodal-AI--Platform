@@ -5,8 +5,11 @@ import { ImageDrop } from '../components/ImageDrop'
 import { Badge, Button, Card, Input, Markdown, ModeBadge } from '../components/ui'
 import { api, type AgentResponse, type CaptionResponse, type RagAnswer, type VqaResponse } from '../lib/api'
 import { errorMessage, useApp } from '../lib/context'
+import { toDataUrl } from '../lib/image'
 
-type StepId = 'caption' | 'vqa' | 'rag' | 'agent'
+const AGENT_TASK_LIMIT = 4000 // matches AgentRequest.task max_length in backend/app/api/v1/agent.py
+
+type StepId ='caption' | 'vqa' | 'rag' | 'agent'
 type Status = 'idle' | 'running' | 'done' | 'error'
 
 const STEPS: Array<{ id: StepId; title: string; detail: string }> = [
@@ -64,16 +67,16 @@ export function PipelineView() {
     const rag = await step('rag', () => api.answer(query, library, models.text))
     setResults((r) => ({ ...r, rag }))
 
-    const context = [
+    // The agent accepts at most AGENT_TASK_LIMIT characters, and real model answers can be long: give each finding a fair share.
+    const findings = [
       caption && `Image analysis: ${caption.caption} ${caption.description} Objects: ${caption.objects.join(', ')}. Text in image: ${caption.text_in_image || 'none'}.`,
       vqa && `Direct visual answer to the goal: ${vqa.answer}`,
       rag && rag.sources.length ? `Knowledge-base findings: ${rag.answer}` : 'Knowledge base had no related passages.',
-    ]
-      .filter(Boolean)
-      .join('\n\n')
-    const agent = await step('agent', () =>
-      api.agent(`Goal: ${goal}\n\nUse the findings below (you may also use tools) and write a structured markdown report with sections: Summary, Key observations, Recommended next steps.\n\n${context}`, library, image.dataUrl, models.text),
-    )
+    ].filter((f): f is string => Boolean(f))
+    const header = `Goal: ${goal.slice(0, 500)}\n\nUse the findings below (you may also use tools) and write a structured markdown report with sections: Summary, Key observations, Recommended next steps.\n\n`
+    const share = Math.floor((AGENT_TASK_LIMIT - header.length) / findings.length) - 2
+    const task = header + findings.map((f) => (f.length > share ? `${f.slice(0, share - 1)}…` : f)).join('\n\n')
+    const agent = await step('agent', async () => api.agent(task, library, await toDataUrl(image.blob), models.text))
     setResults((r) => ({ ...r, agent }))
     setRunning(false)
   }
