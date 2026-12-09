@@ -11,7 +11,7 @@ router = APIRouter()
 
 class AgentRequest(BaseModel):
     task: str = Field(min_length=1, max_length=4000)
-    documents: List[Dict[str, Any]] = Field(default_factory=list)
+    documents: List[Dict[str, Any]] = Field(default_factory=list, max_length=200)
     image_data_url: Optional[str] = Field(default=None, description="data:image/...;base64,... (optional)")
     model: Optional[str] = None
 

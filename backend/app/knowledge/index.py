@@ -187,12 +187,18 @@ def _builtin_documents() -> List[Document]:
     return docs
 
 
+MAX_PAYLOAD_CHARS = 1_000_000  # across all documents in one request
+
+
 def documents_from_payload(items: Optional[List[dict]]) -> List[Document]:
-    docs = []
+    docs, budget = [], MAX_PAYLOAD_CHARS
     for item in items or []:
-        text = str(item.get("text") or "").strip()
+        text = str(item.get("text") or "").strip()[: min(200_000, budget)]
         if text:
-            docs.append(Document(title=str(item.get("title") or "Untitled note")[:200], text=text[:200_000], source="user", id=str(item.get("id") or uuid.uuid4().hex[:12])))
+            docs.append(Document(title=str(item.get("title") or "Untitled note")[:200], text=text, source="user", id=str(item.get("id") or uuid.uuid4().hex[:12])))
+            budget -= len(text)
+        if budget <= 0:
+            break
     return docs
 
 

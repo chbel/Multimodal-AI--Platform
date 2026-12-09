@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 
 from app.api.v1 import agent, caption, chat, game, health, history, models, rag, vqa
 from app.core.config import settings
+from app.core.security import client_ip, rate_limiter
 
 logging.basicConfig(
     level=logging.DEBUG if settings.DEBUG else logging.INFO,
@@ -45,6 +46,25 @@ app.add_middleware(
 )
 
 
+# Only POST requests reach the AI models; reads (health, model list, docs) are not limited.
+RATE_LIMITED_PATHS = ("/caption", "/vqa", "/chat", "/rag/answer", "/rag/describe-image", "/agent", "/game")
+
+
+@app.middleware("http")
+async def rate_limit(request: Request, call_next):
+    limit = settings.RATE_LIMIT_PER_MINUTE
+    path = request.url.path.removeprefix(settings.API_PREFIX)
+    if limit > 0 and request.method == "POST" and path.startswith(RATE_LIMITED_PATHS):
+        wait = rate_limiter.retry_after(client_ip(request), limit)
+        if wait:
+            return JSONResponse(
+                status_code=429,
+                headers={"Retry-After": str(wait)},
+                content={"error": True, "message": f"Too many AI requests: the limit is {limit} per minute. Try again in {wait} s.", "status_code": 429, "path": request.url.path},
+            )
+    return await call_next(request)
+
+
 @app.middleware("http")
 async def add_process_time_header(request: Request, call_next):
     start_time = time.time()
@@ -67,7 +87,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     field = ".".join(str(p) for p in first.get("loc", []) if p != "body")
     return JSONResponse(
         status_code=422,
-        content={"error": True, "message": f"{field}: {first.get('msg', 'invalid request')}", "status_code": 422, "path": str(request.url.path), "details": exc.errors()},
+        content={"error": True, "message": f"{field}: {first.get('msg', 'invalid request')}", "status_code": 422, "path": str(request.url.path), "details": [{k: v for k, v in e.items() if k in ("loc", "msg", "type")} for e in exc.errors()]},
     )
 
 

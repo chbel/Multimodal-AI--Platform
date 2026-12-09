@@ -22,7 +22,7 @@ class ChatRequest(BaseModel):
     temperature: float = Field(default=0.6, ge=0.0, le=2.0)
     max_tokens: int = Field(default=900, ge=16, le=4000)
     use_knowledge: bool = False
-    documents: List[Dict[str, Any]] = Field(default_factory=list, description="User documents [{id,title,text}] to ground on")
+    documents: List[Dict[str, Any]] = Field(default_factory=list, max_length=200, description="User documents [{id,title,text}] to ground on")
     stream: bool = False
 
 

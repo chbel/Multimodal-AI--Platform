@@ -16,6 +16,16 @@ from app.main import app  # noqa: E402
 Reply = Union[str, Dict[str, Any], Callable[[List[Dict[str, Any]]], Union[str, Dict[str, Any]]]]
 
 
+@pytest.fixture(autouse=True)
+def _no_rate_limit(monkeypatch):
+    """Tests send many requests from one client; test_security turns the limit back on where it is tested."""
+    from app.core.config import settings
+    from app.core.security import rate_limiter
+
+    monkeypatch.setattr(settings, "RATE_LIMIT_PER_MINUTE", 0)
+    rate_limiter.reset()
+
+
 @pytest.fixture
 def client() -> TestClient:
     return TestClient(app)

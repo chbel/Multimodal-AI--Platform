@@ -116,7 +116,7 @@ export interface HealthResponse {
   runtime: 'vercel' | 'local'
   ai: { provider: string; configured: boolean; mode: Mode; vision_chain: string[]; text_chain: string[]; free_models_available: number; catalog_error: string | null }
   knowledge: { documents: number; chunks: number }
-  system: { cpu_percent: number; memory_percent: number; memory_available_gb: number; python: string }
+  system: { cpu_percent: number; memory_percent: number; memory_available_gb: number }
 }
 
 export interface ModelInfo {
@@ -335,7 +335,7 @@ export const api = {
   search: (query: string, docs: LibraryDoc[], k = 6) => postJson<{ results: SearchResult[] }>('/rag/search', { query, k, documents: docsPayload(docs) }),
   answer: (query: string, docs: LibraryDoc[], model?: string) => postJson<RagAnswer>('/rag/answer', { query, k: 5, documents: docsPayload(docs), model: modelParam(model) }),
   builtinDocs: () => request<{ documents: Array<{ id: string; title: string; source: string; chunks: number; chars: number }> }>('GET', '/rag/documents'),
-  imageToDoc: (image: Blob, name: string) => postForm<{ document: { title: string; text: string }; analysis: CaptionResponse }>('/rag/ingest/vlm', { file: image }, name).then((r) => ({ ...r, analysis: normalizeCaption(r.analysis) })),
+  imageToDoc: (image: Blob, name: string) => postForm<{ document: { title: string; text: string }; analysis: CaptionResponse }>('/rag/describe-image', { file: image }, name).then((r) => ({ ...r, analysis: normalizeCaption(r.analysis) })),
   agent: (task: string, docs: LibraryDoc[], imageDataUrl?: string, model?: string) =>
     postJson<AgentResponse>('/agent/run', { task, documents: docsPayload(docs), image_data_url: imageDataUrl, model: modelParam(model) }).then(normalizeAgent),
   gameSettings: () => request<{ settings: Array<{ id: string; description: string }> }>('GET', '/game/settings'),

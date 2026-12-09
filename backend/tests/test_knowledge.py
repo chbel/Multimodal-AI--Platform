@@ -42,12 +42,16 @@ def test_answer_extractive_without_ai(client):
     assert data["mode"] == "extractive" and "[1]" in data["answer"]
 
 
-def test_ingest_list_delete(client):
-    client.post("/api/v1/rag/ingest/markdown", data={"text": "Quokka facts.", "metadata_json": '{"name": "quokka"}'})
+def test_ingest_list_delete(client, monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "ADMIN_TOKEN", "s3cret")
+    admin = {"X-Admin-Token": "s3cret"}
+    client.post("/api/v1/rag/ingest/markdown", data={"text": "Quokka facts.", "metadata_json": '{"name": "quokka"}'}, headers=admin)
     docs = client.get("/api/v1/rag/documents").json()["documents"]
     quokka = next(d for d in docs if d["title"] == "quokka")
-    assert client.delete(f"/api/v1/rag/documents/{quokka['id']}").json()["status"] == "deleted"
-    assert client.delete("/api/v1/rag/documents/builtin-README.md").status_code == 400
+    assert client.delete(f"/api/v1/rag/documents/{quokka['id']}", headers=admin).json()["status"] == "deleted"
+    assert client.delete("/api/v1/rag/documents/builtin-README.md", headers=admin).status_code == 400
 
 
 def test_extractive_answer_skips_tables_code_and_markup():
