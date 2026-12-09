@@ -46,7 +46,11 @@ export function useStoredState<T>(key: string, initial: T, isValid?: (value: unk
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4)
 
 export function clearAllStored() {
-  Object.keys(localStorage)
-    .filter((key) => key.startsWith(PREFIX) && key !== PREFIX + '__version')
-    .forEach((key) => localStorage.removeItem(key))
+  try {
+    Object.keys(localStorage)
+      .filter((key) => key.startsWith(PREFIX) && key !== PREFIX + '__version')
+      .forEach((key) => localStorage.removeItem(key))
+  } catch {
+    /* storage disabled: nothing was saved, so there is nothing to clear */
+  }
 }
