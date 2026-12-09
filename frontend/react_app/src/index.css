@@ -1,20 +1,78 @@
+@import '@fontsource-variable/archivo/standard.css';
+@import '@fontsource-variable/newsreader/opsz.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: light;
   }
   body {
-    @apply bg-gray-950 text-gray-100 antialiased selection:bg-brand-500/30;
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    @apply bg-table font-sans text-base text-ink antialiased selection:bg-marker-soft;
+    font-feature-settings: 'tnum' 1; /* numbers line up in tables and timings */
+  }
+  /* Display type: Archivo set slightly wide; the width is the identity, not a colour */
+  .display {
+    font-stretch: 114%;
+    letter-spacing: -0.01em;
+  }
+  /* Identifiers and verbatim text use the interface face; only code inside model answers is monospace (see .prose-vq) */
+  code,
+  pre {
+    font-family: inherit;
+  }
+  :focus-visible {
+    @apply outline-none;
+  }
+  :is(button, a, summary, [role='button'], [tabindex]):focus-visible {
+    @apply ring-2 ring-ink ring-offset-2 ring-offset-sheet;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
-/* Markdown answers from the models */
+/* Crop marks around the image on the light table */
+.crop-marks {
+  position: relative;
+}
+.crop-marks::before,
+.crop-marks::after {
+  content: '';
+  position: absolute;
+  inset: -10px;
+  pointer-events: none;
+  background:
+    linear-gradient(#D23A1E, #D23A1E) top left / 14px 1.5px,
+    linear-gradient(#D23A1E, #D23A1E) top left / 1.5px 14px,
+    linear-gradient(#D23A1E, #D23A1E) top right / 14px 1.5px,
+    linear-gradient(#D23A1E, #D23A1E) top right / 1.5px 14px;
+  background-repeat: no-repeat;
+}
+.crop-marks::after {
+  transform: scaleY(-1);
+}
+
+/* The backlit surface: a faint measuring grid */
+.light-table {
+  background-color: #f7f9fb;
+  background-image:
+    linear-gradient(rgba(28, 33, 39, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(28, 33, 39, 0.045) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Model answers (markdown): set for reading, in the serif */
 .prose-vq {
-  @apply text-sm leading-relaxed text-gray-200;
+  @apply max-w-[68ch] font-serif text-[16.5px] leading-[1.6] text-ink;
 }
 .prose-vq > * + * {
   @apply mt-3;
@@ -23,67 +81,68 @@
 .prose-vq h2,
 .prose-vq h3,
 .prose-vq h4 {
-  @apply font-semibold text-white;
+  @apply mt-5 font-sans font-semibold text-ink first:mt-0;
 }
 .prose-vq h1 {
   @apply text-lg;
 }
-.prose-vq h2 {
+.prose-vq h2,
+.prose-vq h3 {
   @apply text-base;
 }
 .prose-vq ul {
-  @apply list-disc space-y-1 pl-5;
+  @apply list-disc space-y-1 pl-5 marker:text-pencil;
 }
 .prose-vq ol {
-  @apply list-decimal space-y-1 pl-5;
+  @apply list-decimal space-y-1 pl-5 marker:text-pencil;
 }
 .prose-vq a {
-  @apply text-brand-300 underline;
+  @apply text-ink underline decoration-marker decoration-[1.5px] underline-offset-2;
 }
 .prose-vq strong {
-  @apply text-white;
+  @apply font-semibold;
 }
 .prose-vq code {
-  @apply rounded bg-gray-800 px-1 py-0.5 font-mono text-[0.85em] text-amber-200;
+  @apply rounded-[3px] bg-inset px-1 py-0.5 font-mono text-[0.8em] text-ink-soft;
 }
 .prose-vq pre {
-  @apply overflow-x-auto rounded-lg border border-gray-800 bg-gray-950 p-3;
+  @apply overflow-x-auto rounded-control border border-rule bg-inset p-3 font-mono text-[13px] leading-5;
 }
 .prose-vq pre code {
-  @apply bg-transparent p-0 text-gray-200;
+  @apply bg-transparent p-0;
 }
 .prose-vq blockquote {
-  @apply border-l-2 border-brand-600 pl-3 text-gray-400;
+  @apply border-l-2 border-marker pl-3 font-sans text-sm text-pencil;
 }
 .prose-vq table {
-  @apply w-full border-collapse text-left text-xs;
+  @apply w-full border-collapse text-left font-sans text-sm;
 }
 .prose-vq th,
 .prose-vq td {
-  @apply border border-gray-800 px-2 py-1;
+  @apply border-b border-rule px-2 py-1.5;
 }
 .prose-vq th {
-  @apply bg-gray-900 text-gray-100;
+  @apply font-semibold;
 }
 
-/* React Flow controls in the dark theme */
+/* React Flow on the light theme */
+.react-flow__controls {
+  @apply overflow-hidden rounded-control border border-rule shadow-none;
+}
 .react-flow__controls button {
-  @apply border-gray-700 bg-gray-900 fill-gray-300 text-gray-300;
+  @apply border-rule bg-sheet fill-ink-soft;
 }
 .react-flow__controls button:hover {
-  @apply bg-gray-800;
+  @apply bg-inset;
 }
 .react-flow__edge-textbg {
-  fill: #070a11;
+  fill: #f7f9fb;
 }
 
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-::-webkit-scrollbar-track {
-  @apply bg-transparent;
+  width: 10px;
+  height: 10px;
 }
 ::-webkit-scrollbar-thumb {
-  @apply rounded-full bg-gray-800 hover:bg-gray-700;
+  @apply rounded-full border-[3px] border-solid border-transparent bg-rule-strong bg-clip-padding;
 }
