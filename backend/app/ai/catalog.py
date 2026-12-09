@@ -55,10 +55,11 @@ async def refresh(force: bool = False) -> List[ModelInfo]:
         _cache.error = f"Could not load OpenRouter model list: {exc}"
         return _cache.models
 
+    excluded = set(_split(settings.OPENROUTER_EXCLUDED_MODELS))
     models: List[ModelInfo] = []
     for item in data:
         model_id = item.get("id", "")
-        if not model_id.endswith(":free"):
+        if not is_free(model_id) or model_id in excluded:
             continue
         modalities = (item.get("architecture") or {}).get("input_modalities") or []
         params = item.get("supported_parameters") or []
@@ -85,18 +86,28 @@ def last_error() -> Optional[str]:
     return _cache.error
 
 
+def is_free(model_id: str) -> bool:
+    """Only OpenRouter's zero-cost variants are ever called, so a request can never run up a bill."""
+    return model_id.endswith(":free")
+
+
 async def chain(vision: bool, preferred: Optional[str] = None, limit: int = 4) -> List[str]:
-    """Ordered list of model ids to try: explicit choice, configured preferences, then live free models."""
-    configured = _split(settings.OPENROUTER_VISION_MODELS if vision else settings.OPENROUTER_TEXT_MODELS)
+    """Ordered list of model ids to try: explicit choice, configured preferences, then live free models.
+
+    A model chosen by the caller is used only if OpenRouter currently lists it as a free model
+    (or, when the live list is unavailable, if its id ends in ":free"); anything else is ignored."""
+    configured = [m for m in _split(settings.OPENROUTER_VISION_MODELS if vision else settings.OPENROUTER_TEXT_MODELS) if is_free(m)]
+    excluded = set(_split(settings.OPENROUTER_EXCLUDED_MODELS))
     live = await refresh()
     live_ids = {m.id for m in live}
     capable = [m.id for m in live if m.vision] if vision else [m.id for m in live]
 
+    chosen = preferred if preferred and preferred != "auto" and is_free(preferred) and (not live_ids or preferred in live_ids) else None
     ordered: List[str] = []
-    for model_id in ([preferred] if preferred and preferred != "auto" else []) + configured + capable:
+    for model_id in ([chosen] if chosen else []) + configured + capable:
         # Skip configured models that OpenRouter no longer lists (when we do have a live list).
-        if live_ids and model_id not in live_ids and model_id != preferred:
+        if model_id in excluded or (live_ids and model_id not in live_ids):
             continue
         if model_id not in ordered:
             ordered.append(model_id)
-    return ordered[:limit] or configured[:limit]
+    return ordered[:limit] or [m for m in configured if m not in excluded][:limit]

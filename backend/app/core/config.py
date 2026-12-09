@@ -27,8 +27,18 @@ class Settings(BaseSettings):
         "google/gemma-4-31b-it:free,nvidia/nemotron-3-ultra-550b-a55b:free,"
         "baidu/ernie-5.5-flash-preview:free,nvidia/nemotron-3.5-super-vl:free"
     )
+    # Free models that are listed but cannot answer a plain chat request (e.g. tool-call-only models).
+    OPENROUTER_EXCLUDED_MODELS: str = "scaledown/toolcall:free"
     AI_TIMEOUT_SECONDS: float = 40.0
     APP_URL: str = ""  # sent to OpenRouter as HTTP-Referer (optional)
+
+    # --- Abuse protection ---
+    # Writing to the shared server-side knowledge index needs this token in the X-Admin-Token header.
+    # Left empty, those endpoints are switched off (visitors' documents stay in their browser).
+    ADMIN_TOKEN: str = ""
+    # AI requests per visitor (IP) per minute; 0 turns the limit off. Per server instance, so on Vercel
+    # also add a Firewall rate-limit rule for a hard guarantee.
+    RATE_LIMIT_PER_MINUTE: int = 20
 
     @property
     def ai_enabled(self) -> bool:
