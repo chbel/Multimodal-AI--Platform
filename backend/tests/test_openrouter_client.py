@@ -117,3 +117,21 @@ def test_extract_json_repairs_truncated_reply():
     assert extract_json('{"caption": "A sign", "objects": ["a", "b') == {"caption": "A sign", "objects": ["a", "b"]}
     assert extract_json('{"caption": "A sign", "desc') == {"caption": "A sign"}
     assert extract_json('{"x": "y", "a": [{"b": "c", "d') == {"x": "y", "a": [{"b": "c"}]}
+
+
+def test_requests_leave_room_for_reasoning(monkeypatch):
+    sent = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/models"):
+            return httpx.Response(200, json={"data": [{"id": "a/one:free", "context_length": 10, "architecture": {"input_modalities": ["text"]}}]})
+        sent.append(__import__("json").loads(request.content)["max_tokens"])
+        return httpx.Response(200, json={"model": "a/one:free", "choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}]})
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    monkeypatch.setattr(settings, "OPENROUTER_API_KEY", "sk-test")
+    monkeypatch.setattr(catalog, "_cache", catalog._Cache())
+    _run(client_module.OpenRouterClient().complete([], max_tokens=300))
+    _run(client_module.OpenRouterClient().complete([], max_tokens=5000))
+    assert sent == [client_module.MIN_COMPLETION_TOKENS, 5000]

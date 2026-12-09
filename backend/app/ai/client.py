@@ -53,6 +53,9 @@ def _failure_message(attempts: List[Dict[str, Any]]) -> str:
     return f"No AI model could answer ({len(attempts)} tried). Showing a rule-based answer."
 
 
+MIN_COMPLETION_TOKENS = 3000
+
+
 class OpenRouterClient:
     @property
     def configured(self) -> bool:
@@ -100,7 +103,9 @@ class OpenRouterClient:
                 payload: Dict[str, Any] = {
                     "model": model_id,
                     "messages": messages,
-                    "max_tokens": max_tokens,
+                    # Reasoning models count their hidden thinking against max_tokens; with a tight cap they
+                    # think until it runs out and return nothing. It is only a ceiling, so short answers stay short.
+                    "max_tokens": max(max_tokens, MIN_COMPLETION_TOKENS),
                     "temperature": temperature,
                 }
                 if json_mode and model_id in json_capable:
