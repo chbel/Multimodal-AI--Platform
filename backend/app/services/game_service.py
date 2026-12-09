@@ -125,6 +125,16 @@ def _story_context(state: Dict[str, Any]) -> str:
     )
 
 
+def _whole_sentences(text: str) -> str:
+    """A reply cut off at max_tokens ends mid-sentence; drop the unfinished tail if a full sentence remains."""
+    text = text.strip()
+    if not text or text[-1] in ".!?\"'”’…)":
+        return text
+    # Sentence ends: terminal punctuation, an optional closing quote, then whitespace.
+    ends = [m.end() for m in re.finditer(r"[.!?…][\"'”’)]?(?=\s)", text)]
+    return text[: ends[-1]] if ends else text
+
+
 async def _turn(state: Dict[str, Any], action: Optional[str], model: Optional[str]) -> Dict[str, Any]:
     prompt = _story_context(state) + (
         f"\n\nThe player's action: {action}\nNarrate what happens next." if action else "\n\nWrite the opening scene and introduce a clear goal."
@@ -132,9 +142,11 @@ async def _turn(state: Dict[str, Any], action: Optional[str], model: Optional[st
     try:
         result = await ai_client.complete(
             [{"role": "system", "content": GM_RULES}, {"role": "user", "content": prompt}],
-            model=model, json_mode=True, required_keys=("narrative",), max_tokens=1500, temperature=0.85,
+            # Reasoning models spend part of max_tokens thinking before they write, so leave room for both.
+            model=model, json_mode=True, required_keys=("narrative", "choices"), max_tokens=3000, temperature=0.85,
         )
         data = extract_json(result.text) or {"narrative": result.text.strip(), "choices": [], "delta": {}}
+        data["narrative"] = _whole_sentences(str(data.get("narrative") or ""))
         if not data.get("choices"):
             data["choices"] = ["Look around", "Press on", "Try something unexpected"]
         mode, model_used, attempts = "ai", result.model, result.attempts

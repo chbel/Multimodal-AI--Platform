@@ -37,3 +37,11 @@ def test_chat_without_ai_explains(client):
 def test_history_dag(client):
     dag = client.get("/api/v1/history/dag").json()
     assert len(dag["nodes"]) == 7 and len(dag["edges"]) == 7
+
+
+def test_cut_off_narrative_ends_on_a_whole_sentence():
+    from app.services.game_service import _whole_sentences
+
+    assert _whole_sentences('Water rises. "Run!" she says. Your old') == 'Water rises. "Run!" she says.'
+    assert _whole_sentences("The door opens.") == "The door opens."
+    assert _whole_sentences("no full sentence yet") == "no full sentence yet"
