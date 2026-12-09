@@ -11,26 +11,26 @@ Real answers come from **OpenRouter free models** (vision + text). The backend r
 | AI | OpenRouter free models (Gemma 4, Nemotron VL, …) with automatic fallback |
 | Retrieval | BM25 index over the project docs + your own documents |
 | Hosting | Vercel: static build + Python serverless function (`api/index.py`) |
-| Tests | 26 backend tests (pytest) with a scripted fake model, no network needed |
+| Tests | 44 backend tests (pytest) with a scripted fake model, no network needed |
 
 ## Features
 
 | View | What it does |
 | --- | --- |
-| **Vision Studio** | Drop, paste or pick an image. Get a caption, a description, detected objects with confidence and location, tags, the text in the image (OCR), safety notes and dominant colors. Then have a **multi-turn conversation** about the image. |
+| **Vision** | Drop, paste or pick an image. Get a caption, a description, detected objects with confidence and location, tags, the text in the image (OCR), safety notes and dominant colors. Then have a **multi-turn conversation** about the image. |
 | **Chat** | Saved conversations with personas (assistant, engineer, teacher, critic). With *Use knowledge* on, answers are grounded in the knowledge base and list numbered sources. |
-| **Knowledge Base** | Add notes, import `.md/.txt/.csv/.json` files, or turn an image into a document with the vision model. Ask questions and get **cited answers** with the retrieved passages, BM25 scores and highlighted matches. |
+| **Knowledge** | Add notes, import `.md/.txt/.csv/.json` files, or turn an image into a document with the vision model. Ask questions and get **cited answers** with the retrieved passages, match scores and highlighted words. |
 | **Agent** | A ReAct agent that plans, calls tools (`search_knowledge`, `analyze_image`, `calculate`, `save_note`), reads the results and iterates. Every step is shown with its thought, input, output, model and timing. |
-| **Pipeline** | One image + one goal → vision analysis → visual answer → knowledge retrieval → agent report, with live progress per step. |
+| **Pipeline** | One image and one goal go through four steps (vision analysis, visual answer, knowledge retrieval, agent report), with live progress per step. |
 | **Adventure** | Create a character, pick or describe a world, and play with choices or free text. Health, mana, gold and inventory change with your actions, and a story map (React Flow) grows with every beat. |
-| **API Inspector** | Every request and response the UI makes, with per-endpoint latency and error statistics. |
-| **System** | Backend health, AI status, a live table of free OpenRouter models, model selection (auto or a specific model), and a reset for local data. |
+| **Requests** | Every request and response the UI makes, with per-endpoint latency and error statistics. |
+| **Settings** | Backend health, AI status, a live table of free OpenRouter models, model selection (auto or a specific model), and a reset for local data. |
 
 Your library, chats, agent runs and saved game are kept in the browser (localStorage) and sent with each request. The backend stays stateless, so nothing is lost when Vercel starts a fresh serverless instance.
 
 ## Screenshots
 
-![VisionQuest Vision Studio](docs/demo/cover.png)
+![VisionQuest Vision page](docs/demo/cover.png)
 
 All screenshots are in [`docs/demo/screenshots/`](docs/demo/screenshots/): `01-vision-studio.png`, `02-chat.png`, `03-knowledge-base.png`, `04-agent.png`, `05-pipeline.png`, `06-adventure.png`, `07-api-inspector.png`, `08-system.png`. A video walkthrough is at `docs/demo/demo/demo-tour.webm`. Regenerate them all with `npm run capture:demo` in `frontend/react_app`.
 
@@ -83,19 +83,19 @@ cd backend && python -m uvicorn app.main:app --reload --port 8000
 cd frontend/react_app && npm run dev        # http://localhost:3000
 ```
 
-The sidebar shows **AI online · OpenRouter** when the key works, or **Rules only** without it. API docs are at http://localhost:8000/api/v1/docs.
+The bottom of the sidebar shows **AI connected** when the key works, or **No AI key: basic answers** without it. API docs are at http://localhost:8000/api/v1/docs.
 
 To preview the production build: `npm run build && npm run preview` in `frontend/react_app` (http://localhost:4173, `/api` proxied to :8000).
 
 ## Test
 
 ```bash
-cd backend && python -m pytest tests -q                 # 26 tests, no network or key needed
+cd backend && python -m pytest tests -q                 # 44 tests, no network or key needed
 cd frontend/react_app && npm run typecheck && npm run build
 npm run capture:demo                                    # regenerate docs/demo screenshots + video
 ```
 
-The tests replace the model with a scripted fake. They cover JSON parsing, fallback between models on rate limits, the agent's tool loop, stateless game turns and clamping, BM25 ranking, cited answers, and every rule-based fallback.
+The tests replace the model with a scripted fake. They cover JSON parsing, fallback between models on rate limits, the agent's tool loop, stateless game turns and clamping, BM25 ranking, cited answers, every rule-based fallback, and the abuse protections (free models only, admin-only server index, rate limit, image size limit).
 
 ## Deploy to Vercel
 

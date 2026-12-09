@@ -9,6 +9,8 @@ Every AI endpoint returns `mode` (`ai`, or `rules` / `extractive` when no model 
 { "error": true, "message": "Invalid image file", "status_code": 400, "path": "/api/v1/vqa/" }
 ```
 
+AI requests (POST to `/caption`, `/vqa`, `/chat`, `/rag/answer`, `/rag/describe-image`, `/agent`, `/game`) are limited per visitor (`RATE_LIMIT_PER_MINUTE`, default 20). Over the limit the API answers 429 with a `Retry-After` header. A `model` parameter is used only if it is one of OpenRouter's free models right now; otherwise the automatic chain is used.
+
 ## System
 
 | Method | Path | Returns |
@@ -54,7 +56,7 @@ Returns `message`, `sources` (retrieved passages when `use_knowledge` is on), `m
 
 ## Knowledge base (RAG)
 
-Built-in documents (README, API and deployment docs) are always indexed. User documents can be sent with each request in `documents` (the web UI does this from the browser library) or ingested into the running server process.
+Built-in documents (README, API and deployment docs) are always indexed. User documents can be sent with each request in `documents` (the web UI does this from the browser library) or, with the admin token, ingested into the running server process.
 
 | Method | Path | Body | Returns |
 | --- | --- | --- | --- |
@@ -62,10 +64,13 @@ Built-in documents (README, API and deployment docs) are always indexed. User do
 | POST | `/rag/answer` | `{query, k, documents, model}` | `answer` with `[n]` citations, `sources[]`, `cited[]` |
 | GET | `/rag/query?q=&k=` | none | search over built-in + ingested docs |
 | GET | `/rag/documents` | none | documents in the server index |
-| POST | `/rag/ingest/markdown` | form `text`, `metadata_json` | `num_splits` |
-| POST | `/rag/ingest/structured` | `{name, category, attributes, tags, description}` | `num_splits` |
-| POST | `/rag/ingest/vlm` | form `file` | vision analysis + the generated document |
-| DELETE | `/rag/documents/{id}` | none | removes an ingested document |
+| POST | `/rag/describe-image` | form `file` | vision analysis + a document describing the image (not stored) |
+| POST | `/rag/ingest/markdown` | form `text`, `metadata_json` (admin) | `num_splits` |
+| POST | `/rag/ingest/structured` | `{name, category, attributes, tags, description}` (admin) | `num_splits` |
+| POST | `/rag/ingest/vlm` | form `file` (admin) | vision analysis + the generated document, added to the index |
+| DELETE | `/rag/documents/{id}` | none (admin) | removes an ingested document |
+
+Admin endpoints need the `X-Admin-Token` header to match the server's `ADMIN_TOKEN`. When `ADMIN_TOKEN` is not set they answer 403. Up to 200 documents (1,000,000 characters in total) can be sent with one request.
 
 ## Agent
 
