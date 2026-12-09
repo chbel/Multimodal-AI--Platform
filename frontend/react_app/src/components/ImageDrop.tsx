@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import { loadSample, prepareImage, type WorkingImage } from '../lib/image'
 
 export const SAMPLES = [
-  { path: '/samples/archive-sign.png', label: 'Warning sign' },
   { path: '/samples/revenue-chart.png', label: 'Bar chart' },
+  { path: '/samples/archive-sign.png', label: 'Warning sign' },
   { path: '/samples/mountain-cabin.png', label: 'Landscape' },
 ]
 
