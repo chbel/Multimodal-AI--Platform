@@ -3,6 +3,7 @@
 // For real AI output, put OPENROUTER_API_KEY in backend/.env first (free models can take a while).
 import { chromium } from '@playwright/test'
 import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -12,20 +13,29 @@ const appDir = path.join(root, 'frontend/react_app')
 const outDir = path.join(root, 'docs/demo')
 const screenshotDir = path.join(outDir, 'screenshots')
 const videoDir = path.join(outDir, 'demo')
-const python = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3')
 const isWin = process.platform === 'win32'
+// Prefer the project's virtualenv (it has the backend's packages); PYTHON overrides it.
+const venvPython = path.join(root, '.venv', isWin ? 'Scripts/python.exe' : 'bin/python')
+const python = process.env.PYTHON || (existsSync(venvPython) ? venvPython : isWin ? 'python' : 'python3')
 
-await fs.rm(screenshotDir, { recursive: true, force: true })
-await fs.rm(videoDir, { recursive: true, force: true })
-await fs.mkdir(screenshotDir, { recursive: true })
-await fs.mkdir(videoDir, { recursive: true })
+// Capture into a staging folder; the published files are replaced only after every step succeeds.
+const stageDir = path.join(outDir, '.capture')
+const screenshotStage = path.join(stageDir, 'screenshots')
+const videoStage = path.join(stageDir, 'demo')
+await fs.rm(stageDir, { recursive: true, force: true })
+await fs.mkdir(screenshotStage, { recursive: true })
+await fs.mkdir(videoStage, { recursive: true })
 
-const backend = spawn(python, ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', '8000'], { cwd: path.join(root, 'backend'), stdio: 'ignore' })
+const backend = spawn(python, ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', '8000'], { cwd: path.join(root, 'backend'), stdio: ['ignore', 'ignore', 'inherit'] })
 const frontend = spawn('npm', ['run', 'dev', '--', '--host', '127.0.0.1', '--port', '4177'], { cwd: appDir, stdio: 'ignore', shell: isWin })
+
+let backendExit = null
+backend.on('exit', (code) => (backendExit = code))
 
 async function waitFor(url, timeoutMs = 40000) {
   const started = Date.now()
   while (Date.now() - started < timeoutMs) {
+    if (backendExit !== null && url.includes(':8000')) throw new Error(`The backend stopped (exit code ${backendExit}); see its error above. Python used: ${python}`)
     try {
       if ((await fetch(url)).ok) return
     } catch {
@@ -40,7 +50,7 @@ const browser = await chromium.launch()
 try {
   await waitFor('http://127.0.0.1:8000/api/v1/health/')
   await waitFor('http://127.0.0.1:4177/')
-  const context = await browser.newContext({ viewport: { width: 1440, height: 960 }, recordVideo: { dir: videoDir, size: { width: 1440, height: 960 } } })
+  const context = await browser.newContext({ viewport: { width: 1440, height: 960 }, recordVideo: { dir: path.join(stageDir, 'raw-video'), size: { width: 1440, height: 960 } } })
   const page = await context.newPage()
   const idle = async () => {
     await page.waitForFunction(() => !document.querySelector('.animate-spin'), null, { timeout: 180000 })
@@ -50,7 +60,7 @@ try {
     await page.getByRole('navigation').getByRole('button', { name: new RegExp(`^${label}`) }).click()
     await page.waitForTimeout(500)
   }
-  const shot = (file) => page.screenshot({ path: path.join(screenshotDir, file), fullPage: true })
+  const shot = (file) => page.screenshot({ path: path.join(screenshotStage, file), fullPage: true })
 
   await page.goto('http://127.0.0.1:4177/', { waitUntil: 'networkidle' })
   await page.getByRole('button', { name: 'Warning sign' }).click()
@@ -101,13 +111,18 @@ try {
 
   const video = page.video()
   await context.close()
-  const videoPath = await video.path()
-  await fs.copyFile(videoPath, path.join(videoDir, 'demo-tour.webm'))
-  await fs.rm(videoPath, { force: true })
+  // saveAs waits until the recording is fully written
+  await video.saveAs(path.join(videoStage, 'demo-tour.webm'))
+  await video.delete()
+  for (const [from, to] of [[screenshotStage, screenshotDir], [videoStage, videoDir]]) {
+    await fs.rm(to, { recursive: true, force: true })
+    await fs.cp(from, to, { recursive: true })
+  }
   await fs.copyFile(path.join(screenshotDir, '01-vision-studio.png'), path.join(outDir, 'cover.png'))
   console.log(`Saved screenshots to ${screenshotDir}`)
 } finally {
   await browser.close()
+  await fs.rm(stageDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 })
   for (const child of [frontend, backend]) {
     if (isWin) spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' })
     else child.kill('SIGTERM')
