@@ -49,19 +49,23 @@ export function ImageDrop({ image, onImage, onError, compact }: { image: Working
           setDragging(false)
           void accept(event.dataTransfer.files[0])
         }}
+        aria-label={image ? 'Replace image' : 'Add an image'}
         className={clsx(
-          'group relative flex cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed transition-colors',
-          compact ? 'min-h-[160px]' : 'min-h-[260px]',
-          dragging ? 'border-brand-400 bg-brand-900/20' : 'border-gray-700 bg-gray-950/40 hover:border-gray-500',
+          // The light table: a backlit, gridded surface. The image lies on it like a slide, framed by crop marks.
+          'light-table group relative flex cursor-pointer items-center justify-center overflow-hidden rounded-control border transition-colors',
+          compact ? 'min-h-[180px] p-6' : 'min-h-[300px] p-10',
+          dragging ? 'border-ink' : 'border-rule hover:border-rule-strong',
         )}
       >
         {image ? (
-          <img src={image.url} alt={image.name} className={clsx('w-full object-contain', compact ? 'max-h-[220px]' : 'max-h-[420px]')} />
+          <div className="crop-marks">
+            <img src={image.url} alt={image.name} className={clsx('block max-w-full bg-sheet object-contain shadow-slide', compact ? 'max-h-[200px]' : 'max-h-[400px]')} />
+          </div>
         ) : (
-          <div className="flex flex-col items-center gap-2 p-6 text-center text-gray-400">
-            <ImagePlus size={36} className="text-gray-500 group-hover:text-brand-400" />
-            <p className="font-medium text-gray-200">Drop an image, click to browse, or paste with Ctrl+V</p>
-            <p className="text-xs">PNG, JPEG, WEBP, GIF or BMP: resized to 1600px before upload</p>
+          <div className="flex flex-col items-center gap-2 text-center">
+            <ImagePlus size={30} strokeWidth={1.5} className="text-pencil group-hover:text-ink" />
+            <p className="font-medium text-ink">{dragging ? 'Drop to add the image' : 'Drop an image here, or click to choose one'}</p>
+            <p className="text-sm text-pencil">You can also paste from the clipboard. Large photos are reduced to 1600 px.</p>
           </div>
         )}
         <input
@@ -75,12 +79,12 @@ export function ImageDrop({ image, onImage, onError, compact }: { image: Working
           }}
         />
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-400">
-        <span>Samples:</span>
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-pencil">
+        <span>Try a sample:</span>
         {SAMPLES.map((sample) => (
           <button
             key={sample.path}
-            className="rounded-md border border-gray-700 px-2 py-1 text-gray-300 hover:border-brand-500 hover:text-white"
+            className="text-ink underline decoration-rule-strong underline-offset-[3px] hover:decoration-marker"
             onClick={async () => {
               try {
                 onImage(await loadSample(sample.path))
@@ -93,7 +97,7 @@ export function ImageDrop({ image, onImage, onError, compact }: { image: Working
           </button>
         ))}
         {image && (
-          <button className="ml-auto inline-flex items-center gap-1 text-gray-400 hover:text-red-300" onClick={() => onImage(null)}>
+          <button className="ml-auto inline-flex items-center gap-1 text-pencil hover:text-bad" onClick={() => onImage(null)}>
             <Trash2 size={14} /> Remove
           </button>
         )}
