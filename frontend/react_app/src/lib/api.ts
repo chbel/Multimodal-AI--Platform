@@ -63,14 +63,27 @@ async function request<T>(method: ApiCall['method'], path: string, init: Request
     throw new ApiError('Cannot reach the backend. Is it running?', 'network-error')
   }
 
-  if (!(response.headers.get('content-type') || '').includes('application/json')) {
-    emit('network-error', { error: `Expected JSON from ${path}, got ${response.headers.get('content-type') || 'nothing'} (HTTP ${response.status})` })
-    throw new ApiError(response.status === 504 ? 'The request timed out. Free models can be slow; try again.' : 'Backend unreachable (non-JSON response)', 'network-error')
+  const contentType = response.headers.get('content-type') || ''
+  if (!contentType.includes('application/json')) {
+    // Keep the real HTTP status for errors (e.g. Vercel's plain-text 413/504) so the inspector and callers see it.
+    const status: ApiCall['status'] = response.ok ? 'network-error' : response.status
+    emit(status, { error: `Expected JSON from ${path}, got ${contentType || 'nothing'} (HTTP ${response.status})` })
+    throw new ApiError(STATUS_MESSAGES[response.status] ?? 'Backend unreachable (non-JSON response)', status)
   }
-  const data = await response.json()
+  const data = await response.json().catch((error: unknown) => {
+    emit(response.status, { error: `Invalid JSON from ${path}: ${String(error)}` })
+    throw new ApiError(`The backend sent an invalid response (HTTP ${response.status}).`, response.status)
+  })
   emit(response.status, data)
-  if (!response.ok) throw new ApiError(data?.message || data?.detail || `Request failed (${response.status})`, response.status)
+  if (!response.ok) throw new ApiError(data?.message || data?.detail || STATUS_MESSAGES[response.status] || `Request failed (${response.status})`, response.status)
   return data as T
+}
+
+/** Friendly wording for statuses the user can act on; a message from the backend itself takes precedence. */
+const STATUS_MESSAGES: Partial<Record<number, string>> = {
+  413: 'The request is too large for the server. Try a smaller image or fewer documents.',
+  429: 'Too many requests right now. Wait a moment and try again.',
+  504: 'The request timed out. Free models can be slow; try again.',
 }
 
 const postJson = <T>(path: string, body: unknown) => request<T>('POST', path, { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } })
