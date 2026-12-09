@@ -18,15 +18,32 @@ Context:
 Question: {question}"""
 
 
+def _prose(chunk: str) -> List[str]:
+    """Readable sentences from a markdown chunk: tables, code blocks and headings are left out."""
+    lines, in_code = [], False
+    for line in chunk.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            in_code = not in_code
+            continue
+        if in_code or not stripped or stripped.startswith(("|", "#", ">")):
+            continue
+        lines.append(re.sub(r"^([-*]|\d+\.)\s+", "", stripped))
+    text = re.sub(r"\*\*|__|`", "", " ".join(lines))
+    text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)  # keep link text, drop the URL
+    return [s.strip() for s in re.split(r"(?<=[.!?])\s+", text) if len(s.strip()) > 2]
+
+
 def _extractive(question: str, results: List[dict]) -> str:
+    """Without a model: the sentence that shares the most words with the question, from each of the top passages."""
     terms = {t for t in re.findall(r"[a-z0-9]+", question.lower()) if len(t) > 3}
     best: List[str] = []
     for number, result in enumerate(results[:3], start=1):
-        for sentence in re.split(r"(?<=[.!?])\s+", result["chunk"]):
-            if terms & set(re.findall(r"[a-z0-9]+", sentence.lower())):
-                best.append(f"{sentence.strip()} [{number}]")
-                break
-    return " ".join(best) or "No passage in the knowledge base matches this question."
+        scored = [(len(terms & set(re.findall(r"[a-z0-9]+", s.lower()))), s) for s in _prose(result["chunk"])]
+        hits, sentence = max(scored, default=(0, ""), key=lambda pair: pair[0])
+        if hits:
+            best.append(f"- {sentence} [{number}]")
+    return "\n".join(best) or "No passage in the knowledge base matches this question."
 
 
 async def answer(question: str, *, k: int = 5, documents: Optional[List[Document]] = None, model: Optional[str] = None) -> Dict[str, Any]:

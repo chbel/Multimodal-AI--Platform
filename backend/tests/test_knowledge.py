@@ -48,3 +48,15 @@ def test_ingest_list_delete(client):
     quokka = next(d for d in docs if d["title"] == "quokka")
     assert client.delete(f"/api/v1/rag/documents/{quokka['id']}").json()["status"] == "deleted"
     assert client.delete("/api/v1/rag/documents/builtin-README.md").status_code == 400
+
+
+def test_extractive_answer_skips_tables_code_and_markup():
+    from app.services.rag_service import _extractive
+
+    passages = [
+        {"chunk": "| Limit | Handling |\n| --- | --- |\n| Free models | Fallback |\n```bash\nhandling --rules\n```\n1. **Handling** rules live in [the guide](docs/x.md)."},
+        {"chunk": "Room B-12 holds paper artifacts. Handlers must wear cotton gloves."},
+    ]
+    answer = _extractive("What are the handling rules?", passages)
+    assert answer.splitlines()[0] == "- Handling rules live in the guide. [1]"
+    assert "|" not in answer and "`" not in answer and "**" not in answer
