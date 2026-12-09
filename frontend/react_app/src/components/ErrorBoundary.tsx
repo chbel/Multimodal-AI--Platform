@@ -31,18 +31,18 @@ export class ErrorBoundary extends Component<Props, State> {
     const { error } = this.state
     if (!error) return this.props.children
     return (
-      <div className="mx-auto max-w-2xl rounded-2xl border border-red-900/70 bg-red-950/30 p-6 text-sm text-red-100">
+      <div className="max-w-2xl rounded-panel border border-rule border-l-[3px] border-l-bad bg-sheet p-6 text-sm text-ink">
         <div className="flex items-center gap-2 text-base font-semibold">
-          <AlertTriangle size={18} /> {this.props.area ?? 'This page'} hit an error
+          <AlertTriangle size={18} className="text-bad" /> {this.props.area ?? 'This page'} stopped working
         </div>
-        <p className="mt-2 text-red-200/80">The rest of the app still works: use the sidebar to switch features, or try again.</p>
-        <pre className="mt-3 max-h-40 overflow-auto whitespace-pre-wrap rounded-lg bg-black/40 p-3 font-mono text-xs text-red-200">{error.message || String(error)}</pre>
+        <p className="mt-2 text-pencil">The rest of the app still works. Try again, or switch to another page from the menu.</p>
+        <pre className="mt-3 max-h-40 overflow-auto whitespace-pre-wrap rounded-control bg-inset p-3 text-xs text-bad">{error.message || String(error)}</pre>
         <div className="mt-4 flex flex-wrap gap-2">
-          <button className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 font-medium text-white hover:bg-red-500" onClick={() => this.setState({ error: null })}>
+          <button className="inline-flex items-center gap-1.5 h-8 rounded-control bg-ink px-3 font-medium text-white hover:bg-ink-soft" onClick={() => this.setState({ error: null })}>
             <RotateCcw size={14} /> Try again
           </button>
           <button
-            className="inline-flex items-center gap-1.5 rounded-lg border border-red-800 px-3 py-1.5 text-red-100 hover:bg-red-900/40"
+            className="inline-flex items-center gap-1.5 h-8 rounded-control border border-rule-strong px-3 text-ink hover:bg-inset"
             onClick={() => {
               clearAllStored()
               window.location.reload()

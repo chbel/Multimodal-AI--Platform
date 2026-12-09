@@ -1,8 +1,8 @@
 import clsx from 'clsx'
-import { Activity, BookOpen, Bot, Eye, FileJson, Map, Menu, MessageSquare, Settings2, Sparkles, Workflow, X } from 'lucide-react'
+import { Menu, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ErrorBoundary } from './components/ErrorBoundary'
-import { Alert } from './components/ui'
+import { Alert, StatusDot } from './components/ui'
 import { api, onApiCall, type ApiCall, type HealthResponse, type LibraryDoc } from './lib/api'
 import { AppContext, type AppContextValue, type ModelPrefs, type ViewId } from './lib/context'
 import type { WorkingImage } from './lib/image'
@@ -16,15 +16,15 @@ import { PipelineView } from './views/PipelineView'
 import { StudioView } from './views/StudioView'
 import { SystemView } from './views/SystemView'
 
-const VIEWS: Array<{ id: ViewId; label: string; icon: typeof Eye; title: string; blurb: string }> = [
-  { id: 'studio', label: 'Vision Studio', icon: Eye, title: 'Vision Studio', blurb: 'Caption, detect objects, read text and chat about any image.' },
-  { id: 'chat', label: 'Chat', icon: MessageSquare, title: 'Assistant', blurb: 'Multi-turn chat, optionally grounded in your knowledge base.' },
-  { id: 'knowledge', label: 'Knowledge Base', icon: BookOpen, title: 'Knowledge Base', blurb: 'Add documents, search them with BM25 and get cited answers.' },
-  { id: 'agent', label: 'Agent', icon: Bot, title: 'Tool-using Agent', blurb: 'An agent that plans, calls tools and shows every step.' },
-  { id: 'pipeline', label: 'Pipeline', icon: Workflow, title: 'Multimodal Pipeline', blurb: 'Chain vision, Q&A, retrieval and the agent on one image.' },
-  { id: 'adventure', label: 'Adventure', icon: Map, title: 'AI Adventure', blurb: 'An interactive story run by an AI game master.' },
-  { id: 'inspector', label: 'API Inspector', icon: FileJson, title: 'API Inspector', blurb: 'Every request and response, with latency statistics.' },
-  { id: 'system', label: 'System', icon: Settings2, title: 'System & Models', blurb: 'Backend health, AI setup and model selection.' },
+const VIEWS: Array<{ id: ViewId; label: string; title: string; blurb: string; group: 'work' | 'tools' }> = [
+  { id: 'studio', label: 'Vision', title: 'Vision', blurb: 'Describe an image, read its text and ask questions about it.', group: 'work' },
+  { id: 'chat', label: 'Chat', title: 'Chat', blurb: 'Talk to an assistant that can answer from your documents.', group: 'work' },
+  { id: 'knowledge', label: 'Knowledge', title: 'Knowledge', blurb: 'Your documents. Ask a question and get an answer with its sources.', group: 'work' },
+  { id: 'agent', label: 'Agent', title: 'Agent', blurb: 'Give it a task: it chooses tools, checks the results and reports back.', group: 'work' },
+  { id: 'pipeline', label: 'Pipeline', title: 'Pipeline', blurb: 'Run one image through every step and get a written report.', group: 'work' },
+  { id: 'adventure', label: 'Adventure', title: 'Adventure', blurb: 'A story that responds to whatever you decide to do.', group: 'work' },
+  { id: 'inspector', label: 'Requests', title: 'Requests', blurb: 'Every call this page made to the server, with timings.', group: 'tools' },
+  { id: 'system', label: 'Settings', title: 'Settings', blurb: 'Server status, the AI connection and which models answer.', group: 'tools' },
 ]
 
 const viewFromHash = (): ViewId => {
@@ -99,76 +99,76 @@ export default function App() {
   )
 
   const current = VIEWS.find((v) => v.id === view)!
-  const status = !online
-    ? { label: 'Backend offline', tone: 'bg-red-500', text: 'text-red-300' }
+  const status: { label: string; tone: 'ok' | 'warn' | 'bad' | 'idle' } = !online
+    ? { label: 'Server not reachable', tone: 'bad' }
     : !health
-      ? { label: 'Connecting…', tone: 'bg-gray-500', text: 'text-gray-300' }
+      ? { label: 'Connecting', tone: 'idle' }
       : health.ai.configured
-        ? { label: 'AI online · OpenRouter', tone: 'bg-emerald-400', text: 'text-emerald-300' }
-        : { label: 'Rules only · add API key', tone: 'bg-amber-400', text: 'text-amber-300' }
+        ? { label: 'AI connected', tone: 'ok' }
+        : { label: 'No AI key: basic answers', tone: 'warn' }
+  const counts: Partial<Record<ViewId, number>> = { knowledge: library.length, inspector: calls.length }
+
+  const navItem = (v: (typeof VIEWS)[number]) => (
+    <button
+      key={v.id}
+      onClick={() => goTo(v.id)}
+      aria-current={v.id === view ? 'page' : undefined}
+      className={clsx(
+        'relative flex w-full items-center rounded-control py-1.5 pl-4 pr-2 text-left text-[15px] transition-colors',
+        v.id === view ? 'font-semibold text-ink' : 'text-pencil hover:text-ink',
+      )}
+    >
+      {v.id === view && <span aria-hidden className="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 -rotate-6 rounded-full bg-marker" />}
+      {v.label}
+      {!!counts[v.id] && <span className="ml-auto text-xs tabular-nums text-pencil">{counts[v.id]}</span>}
+    </button>
+  )
 
   return (
     <AppContext.Provider value={context}>
-      <div className="min-h-screen bg-[radial-gradient(ellipse_at_top_left,rgba(59,102,248,0.18),transparent_45%),radial-gradient(ellipse_at_bottom_right,rgba(16,185,129,0.08),transparent_40%)]">
+      <div className="min-h-screen">
         <aside
           className={clsx(
-            'fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-gray-800 bg-gray-950/95 backdrop-blur transition-transform lg:translate-x-0',
-            menuOpen ? 'translate-x-0' : '-translate-x-full',
+            'fixed inset-y-0 left-0 z-40 flex w-56 flex-col border-r border-rule bg-table px-4 pb-4 pt-6 transition-transform lg:translate-x-0',
+            menuOpen ? 'translate-x-0 shadow-slide' : '-translate-x-full',
           )}
         >
-          <div className="flex items-center gap-3 px-5 py-5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-emerald-500 shadow-lg shadow-brand-900/50">
-              <Sparkles size={20} className="text-white" />
-            </div>
-            <div>
-              <p className="font-semibold text-white">VisionQuest</p>
-              <p className="text-xs text-gray-400">Multimodal AI platform</p>
-            </div>
-            <button className="ml-auto text-gray-400 lg:hidden" onClick={() => setMenuOpen(false)} aria-label="Close menu">
+          <div className="mb-8 flex items-center gap-2.5 pl-1">
+            <Wordmark />
+            <button className="ml-auto text-pencil lg:hidden" onClick={() => setMenuOpen(false)} aria-label="Close menu">
               <X size={20} />
             </button>
           </div>
-          <nav className="flex-1 space-y-1 overflow-y-auto px-3" aria-label="Main">
-            {VIEWS.map((v) => {
-              const Icon = v.icon
-              return (
-                <button
-                  key={v.id}
-                  onClick={() => goTo(v.id)}
-                  className={clsx('flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors', v.id === view ? 'bg-brand-600/20 text-white ring-1 ring-brand-600/50' : 'text-gray-400 hover:bg-gray-800/70 hover:text-gray-100')}
-                >
-                  <Icon size={17} />
-                  {v.label}
-                  {v.id === 'knowledge' && library.length > 0 && <span className="ml-auto rounded-full bg-gray-800 px-2 text-xs text-gray-300">{library.length}</span>}
-                  {v.id === 'inspector' && calls.length > 0 && <span className="ml-auto rounded-full bg-gray-800 px-2 text-xs text-gray-300">{calls.length}</span>}
-                </button>
-              )
-            })}
+          <nav className="flex-1 overflow-y-auto" aria-label="Main">
+            <div className="space-y-0.5">{VIEWS.filter((v) => v.group === 'work').map(navItem)}</div>
+            <div className="mt-6 space-y-0.5 border-t border-rule pt-4">{VIEWS.filter((v) => v.group === 'tools').map(navItem)}</div>
           </nav>
-          <button onClick={() => goTo('system')} className="m-3 flex items-center gap-2 rounded-lg border border-gray-800 px-3 py-2.5 text-left text-xs hover:border-gray-600">
-            <span className={clsx('h-2 w-2 shrink-0 rounded-full', status.tone, online && health?.ai.configured && 'animate-pulse')} />
-            <span className={status.text}>{status.label}</span>
-            <Activity size={13} className="ml-auto text-gray-500" />
+          <button onClick={() => goTo('system')} className="flex items-center gap-2 rounded-control px-1 py-1 text-left text-sm text-pencil hover:text-ink">
+            <StatusDot tone={status.tone} />
+            {status.label}
           </button>
         </aside>
-        {menuOpen && <div className="fixed inset-0 z-30 bg-black/60 lg:hidden" onClick={() => setMenuOpen(false)} />}
+        {menuOpen && <div className="fixed inset-0 z-30 bg-ink/30 lg:hidden" onClick={() => setMenuOpen(false)} />}
 
-        <main className="lg:pl-64">
-          <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-gray-800/80 bg-gray-950/80 px-4 py-3 backdrop-blur sm:px-6">
-            <button className="text-gray-300 lg:hidden" onClick={() => setMenuOpen(true)} aria-label="Open menu">
+        <main className="lg:pl-56">
+          <div className="flex items-center gap-3 border-b border-rule px-4 py-3 lg:hidden">
+            <button className="text-ink" onClick={() => setMenuOpen(true)} aria-label="Open menu">
               <Menu size={22} />
             </button>
-            <div className="min-w-0">
-              <h1 className="truncate text-lg font-semibold text-white">{current.title}</h1>
-              <p className="hidden truncate text-sm text-gray-400 sm:block">{current.blurb}</p>
-            </div>
-          </header>
+            <Wordmark />
+          </div>
 
-          <div className="mx-auto max-w-[1500px] space-y-4 p-4 sm:p-6">
+          <div className="mx-auto max-w-[1440px] px-4 pb-16 pt-6 sm:px-8 sm:pt-9">
+            <header className="mb-7">
+              <h1 className="display text-3xl font-semibold text-ink">{current.title}</h1>
+              <p className="mt-1.5 max-w-[62ch] text-pencil">{current.blurb}</p>
+            </header>
             {!online && (
-              <Alert tone="error">
-                Cannot reach the backend API. Locally, start it with <code>cd backend &amp;&amp; python -m uvicorn app.main:app --port 8000</code>.
-              </Alert>
+              <div className="mb-5">
+                <Alert tone="error">
+                  The server is not reachable. To run it locally: <code className="rounded-[3px] bg-inset px-1">cd backend &amp;&amp; python -m uvicorn app.main:app --port 8000</code>
+                </Alert>
+              </div>
             )}
             <ErrorBoundary key={view} area={current.title}>
               {view === 'studio' && <StudioView />}
@@ -184,7 +184,7 @@ export default function App() {
         </main>
 
         {toast && (
-          <div key={toast.id} className="fixed bottom-4 right-4 z-50 w-[min(420px,calc(100vw-2rem))] shadow-2xl">
+          <div key={toast.id} className="fixed bottom-5 right-5 z-50 w-[min(420px,calc(100vw-2.5rem))] shadow-slide">
             <Alert tone={toast.tone} onClose={() => setToast(null)}>
               {toast.message}
             </Alert>
@@ -192,5 +192,19 @@ export default function App() {
         )}
       </div>
     </AppContext.Provider>
+  )
+}
+
+/** Product mark: a frame with one red crop mark, the way an image is marked up on a light table. */
+function Wordmark() {
+  return (
+    <span className="flex items-center gap-2">
+      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden>
+        <rect x="3.5" y="3.5" width="13" height="13" rx="1.5" fill="none" stroke="#1C2127" strokeWidth="1.6" />
+        <path d="M1 6V1h5" fill="none" stroke="#D23A1E" strokeWidth="1.8" />
+        <circle cx="10" cy="10" r="2.6" fill="#1C2127" />
+      </svg>
+      <span className="display text-lg font-semibold text-ink">VisionQuest</span>
+    </span>
   )
 }
